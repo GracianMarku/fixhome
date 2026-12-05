@@ -36,3 +36,33 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## FixHome project specification
+
+Read [PROJECT.md](PROJECT.md) before implementing project features.
+
+## Code Style and Readability
+
+Write simple, clean, human-readable code that is easy to understand, explain, and maintain.
+
+- Prefer the simplest correct solution.
+- Avoid overengineering, unnecessary abstractions, and excessive boilerplate.
+- Do not generate more code than necessary to implement the requested functionality.
+- Use clear, descriptive, and consistent names for variables, functions, components, and types.
+- Keep functions focused on a single responsibility.
+- Add a short, meaningful comment above each main function explaining its purpose.
+- Add inline comments only when the logic is not immediately obvious.
+- Avoid unnecessary comments that simply repeat what the code does.
+- Use consistent indentation and blank lines to separate logical blocks.
+- Maintain a balanced formatting style: avoid excessively long horizontal lines, but do not unnecessarily split every expression, parameter, or property onto separate lines.
+- Keep simple expressions and function calls on one line when they remain readable.
+- Prefer early returns to avoid unnecessary nested conditions.
+- Reuse existing code when appropriate, but do not create abstractions prematurely.
+- Avoid unnecessary helper functions, wrappers, interfaces, and configuration files.
+- Follow existing project conventions and maintain consistent formatting across files.
+- Do not introduce advanced programming patterns unless they provide a clear benefit.
+- Never sacrifice security, validation, authorization, or data consistency for shorter code.
+
+The code should be understandable by a junior software developer without requiring extensive explanations.
+
+Before finishing an implementation, review the generated code for unnecessary complexity, duplication, readability, and maintainability.
