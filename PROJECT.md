@@ -1,13 +1,15 @@
 # FixHome — Home Maintenance Management System
 
-FixHome is a small, mobile-friendly university project for reporting and managing household maintenance and repair requests for a single maintenance company. Keep it simple, clean, and functional.
+FixHome is a university mobile programming project for a single home maintenance service company. It consists of a public company website and a protected application for reporting and managing home maintenance and repair requests. Keep both areas simple, functional, and mobile-first.
+
+All user-facing content must be in Albanian, including navigation, status and role labels, validation, and error messages. Set the document language to `sq`. Keep source code, database identifiers, route paths, and other internal technical identifiers in English. Albanian is the only supported interface language.
 
 ## Technology stack
 
 - Next.js App Router with the existing root-level `app/` directory, API Route Handlers, Server Components, and Client Components
 - React, React Hooks, TypeScript, and Tailwind CSS
 - Neon PostgreSQL and direct, parameterized SQL queries through `@neondatabase/serverless`
-- NextAuth with GitHub sign-in
+- NextAuth with Google OAuth in the next phase. Retain the existing local GitHub sign-in until that replacement is implemented.
 - Polling for automatic synchronization
 - An installable Progressive Web App (PWA) with a Service Worker for basic offline functionality
 - Vercel for deployment and Git and GitHub for version control
@@ -20,7 +22,9 @@ A customer signs in and submits a maintenance request with a service category, t
 
 An administrator signs in, reviews all requests, accepts or rejects pending requests, records rejection reasons, assigns teams, schedules repairs, advances requests through their lifecycle, and records completion notes. Administrators also manage teams and receive notifications about new requests. Maintenance teams have no separate user accounts. Administrators manage their work.
 
-Use the stable GitHub user ID to associate each authenticated user with a database profile. Give newly authenticated users the Customer role by default. Assign the initial Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
+Associate signed-in users with their database profiles using the OAuth provider's stable account ID. The current local integration uses the GitHub account ID. When Google sign-in replaces it, use the stable Google account ID. Give newly authenticated users the Customer role by default. Assign the initial Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
+
+After their first successful Google sign-in, customers must complete their profile with a first name, last name, and phone number before using the customer management area. This onboarding requirement does not change the fields or business rules for submitting service requests.
 
 ## Service categories
 
@@ -64,6 +68,10 @@ Use five main tables: `profiles`, `categories`, `service_requests`, `teams`, and
 Store at most one optional image per request in PostgreSQL as `BYTEA` alongside its content type. Accept JPEG, PNG, and WebP files up to 2 MB and validate them on the server. Restrict image retrieval to authorized users and omit image bytes from request list responses. External image storage is outside the project scope.
 
 ## Application pages
+
+The public homepage at `/` is available without authentication. Include FixHome branding, navigation for Ballina, Shërbimet, Rreth nesh, Kontakti, and Kyçu, a service-request call to action, all service categories, a three-step explanation, company information, contact details, and a footer. Use clearly marked placeholders for unpublished company contact details.
+
+The management application requires sign-in. Enforce role-based access on the server and keep the public homepage and login page outside the authenticated layout.
 
 | Customer | Admin |
 | --- | --- |
@@ -110,4 +118,4 @@ Make the application installable. Use a Service Worker to cache the application 
 
 Work on one phase at a time. Before implementation, explain the proposed changes, files, and dependencies. After implementation, explain what changed, how it works, and how to test it. Keep changes within the approved phase and leave unrelated files alone.
 
-Phase 1 covers project documentation and verification of the existing scaffold, configuration, and checks. Database setup, authentication, API routes, and application features belong to later phases.
+The public website and Albanian interface build on the existing management navigation and dashboard placeholders, using the local GitHub sign-in and current schema. Implement Google OAuth and first-time customer profile completion in the next phase, before adding service request functionality.

@@ -8,8 +8,8 @@ export function AuthButton({ action }: { action: "sign-in" | "sign-out" }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const signingIn = action === "sign-in";
-  const label = signingIn ? "Sign in with GitHub" : "Sign out";
-  const pendingLabel = signingIn ? "Opening GitHub…" : "Signing out…";
+  const label = signingIn ? "Kyçu me GitHub" : "Dil";
+  const pendingLabel = signingIn ? "Po hapet GitHub…" : "Po dilni…";
 
   // Prevent repeat clicks while NextAuth is preparing the redirect.
   async function handleClick() {
@@ -34,13 +34,17 @@ export function AuthButton({ action }: { action: "sign-in" | "sign-out" }) {
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-800 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800 disabled:cursor-wait disabled:opacity-70"
+        className={`inline-flex w-full items-center justify-center rounded-xl text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-800 disabled:cursor-wait disabled:opacity-70 ${
+          signingIn
+            ? "min-h-12 bg-teal-800 px-5 py-3 text-white hover:bg-teal-900"
+            : "min-h-11 border border-stone-200 px-3 text-teal-900 hover:border-teal-700 hover:bg-teal-50"
+        }`}
       >
         {pending ? pendingLabel : label}
       </button>
       {failed && (
         <p role="alert" className="text-sm text-red-700">
-          {signingIn ? "Could not start sign-in." : "Could not sign out."} Please try again.
+          {signingIn ? "Kyçja nuk mund të niste." : "Nuk mund të dilnit nga llogaria."} Provoni përsëri.
         </p>
       )}
     </div>

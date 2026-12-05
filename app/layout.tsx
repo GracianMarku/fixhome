@@ -1,28 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "FixHome",
-  description: "Home Maintenance Management System",
+  description: "Shërbime mirëmbajtjeje dhe riparimi për shtëpinë tuaj.",
 };
 
+// Set Albanian as the document language for public and protected pages.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="sq" className="h-full antialiased">
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
