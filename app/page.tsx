@@ -4,23 +4,23 @@ import Link from "next/link";
 const sectionLinks = [
   { href: "#home", label: "Ballina" },
   { href: "#services", label: "Shërbimet" },
-  { href: "#about", label: "Rreth nesh" },
+  { href: "#how-it-works", label: "Si funksionon?" },
   { href: "#contact", label: "Kontakti" },
 ];
 
 const services = [
-  { title: "Shërbime elektrike", description: "Priza, ndriçim dhe probleme me instalimet elektrike." },
+  { title: "Elektrikë", description: "Priza, ndriçim dhe probleme me instalimet elektrike." },
   { title: "Hidraulikë", description: "Rrjedhje, rubineta dhe tubacione të bllokuara." },
-  { title: "Pajisje sanitare", description: "Mirëmbajtje dhe riparime në banjë." },
+  { title: "Sanitari", description: "Mirëmbajtje dhe riparime në banjë." },
   { title: "Ngrohje dhe klimatizim", description: "Kontroll dhe mirëmbajtje e sistemeve të ngrohjes dhe të klimatizimit." },
   { title: "Pajisje shtëpiake", description: "Diagnostikim dhe riparim i pajisjeve të shtëpisë." },
   { title: "Mirëmbajtje e përgjithshme", description: "Riparime të vogla dhe punë të përditshme në shtëpi." },
-  { title: "Shërbime të tjera", description: "Na tregoni çfarë duhet rregulluar nëse kërkesa nuk hyn në kategoritë e tjera." },
+  { title: "Të tjera", description: "Na tregoni çfarë duhet rregulluar nëse kërkesa nuk hyn në kategoritë e tjera." },
 ];
 
 const steps = [
   { title: "Dërgoni kërkesën", description: "Zgjidhni shërbimin, përshkruani problemin dhe shtoni adresën dhe numrin e telefonit. Mund të bashkëngjitni edhe një foto." },
-  { title: "Prisni konfirmimin e terminit", description: "FixHome shqyrton kërkesën. Nëse e pranon, cakton ekipin, datën dhe orën e vizitës." },
+  { title: "Prisni konfirmimin e vizitës", description: "FixHome shqyrton kërkesën. Nëse e pranon, cakton ekipin, datën dhe orën e vizitës." },
   { title: "Ndiqni ecurinë", description: "Në panel mund të shihni gjendjen e kërkesës dhe të merrni njoftime deri në përfundim të punës." },
 ];
 
@@ -42,15 +42,14 @@ export default function HomePage() {
           <div className={`${container} grid items-center gap-7 py-10 sm:gap-9 sm:py-14 lg:grid-cols-2 lg:gap-12 lg:py-16`}>
             <div className="max-w-xl">
               <h1 id="hero-title" className="text-balance text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-6xl">
-                Mirëmbajtje dhe riparime për shtëpinë tuaj
+                Çdo problem në shtëpi, një zgjidhje.
               </h1>
               <p className="mt-5 max-w-md text-base leading-7 text-teal-50/85 sm:text-lg">
-                Përshkruani problemin, merrni konfirmimin e terminit dhe ndiqni ecurinë e punës në FixHome.
+                Raportoni problemin tuaj dhe ekipi ynë kujdeset për riparimin.
               </p>
-              <Link href="/requests/new" prefetch={false} className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-teal-100 px-5 py-3 text-sm font-semibold text-teal-950 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+              <Link href="/login" prefetch={false} className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-teal-100 px-5 py-3 text-sm font-semibold text-teal-950 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 Kërko shërbim
               </Link>
-              <p className="mt-3 text-sm text-teal-50/80">Formulari i kërkesave është ende në zhvillim.</p>
             </div>
             <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-teal-900 sm:rounded-3xl lg:aspect-[5/4]">
               <Image
@@ -78,7 +77,7 @@ export default function HomePage() {
           </ul>
         </section>
 
-        <section aria-labelledby="process-title" className="border-y border-teal-100 bg-teal-50">
+        <section id="how-it-works" aria-labelledby="process-title" className="border-y border-teal-100 bg-teal-50">
           <div className={`${container} py-12 sm:py-16`}>
             <h2 id="process-title" className={sectionTitle}>Si funksionon?</h2>
             <ol className="mt-7 grid list-decimal gap-6 pl-7 marker:font-semibold marker:text-teal-800 lg:grid-cols-3 lg:gap-10">
@@ -92,24 +91,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        <div className={`${container} grid gap-8 py-12 sm:py-16 lg:grid-cols-2 lg:items-start`}>
-          <section id="about" aria-labelledby="about-title" className="lg:py-5">
-            <h2 id="about-title" className={sectionTitle}>Rreth nesh</h2>
-            <p className="mt-4 max-w-lg leading-7 text-stone-700">
-              FixHome është një kompani që ofron shërbime mirëmbajtjeje dhe riparimi për shtëpitë. Ne shqyrtojmë kërkesat, caktojmë ekipin e përshtatshëm dhe planifikojmë vizitat.
-            </p>
-          </section>
-
-          <section id="contact" aria-labelledby="contact-title" className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-7">
-            <h2 id="contact-title" className={sectionTitle}>Kontakti</h2>
-            <p className="mt-3 text-sm leading-6 text-stone-600">Të dhënat e kontaktit do të publikohen më vonë.</p>
-            <dl className="mt-4 divide-y divide-stone-200 text-sm">
+        <section id="contact" aria-labelledby="contact-title" className={`${container} py-12 sm:py-16`}>
+          <div className="grid gap-5 rounded-2xl border border-stone-200 bg-white p-5 sm:p-7 lg:grid-cols-2 lg:items-start lg:gap-12">
+            <div>
+              <h2 id="contact-title" className={sectionTitle}>Kontakti</h2>
+              <p className="mt-3 text-sm leading-6 text-stone-600">Të dhënat e kontaktit të FixHome do të publikohen më vonë.</p>
+            </div>
+            <dl className="divide-y divide-stone-200 text-sm">
               <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Telefoni</dt><dd className="text-stone-600">[Numri i telefonit]</dd></div>
               <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Emaili</dt><dd className="text-stone-600">[Adresa e emailit]</dd></div>
               <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Adresa</dt><dd className="text-stone-600">[Adresa e kompanisë]</dd></div>
             </dl>
-          </section>
-        </div>
+          </div>
+        </section>
       </main>
 
       <footer className="border-t border-stone-200 bg-white">

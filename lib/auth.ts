@@ -3,6 +3,7 @@ import "server-only";
 import { getServerSession, type NextAuthOptions } from "next-auth";
 import { decode } from "next-auth/jwt";
 import GitHubProvider from "next-auth/providers/github";
+import GoogleProvider from "next-auth/providers/google";
 import { io } from "next/cache";
 import { getSql } from "@/lib/db";
 import type { SessionUser, UserRole } from "@/types/next-auth";
@@ -11,6 +12,10 @@ const sessionLifetime = 2 * 60 * 60;
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID ?? "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    }),
     GitHubProvider({
       clientId: process.env.GITHUB_ID ?? "",
       clientSecret: process.env.GITHUB_SECRET ?? "",
@@ -35,31 +40,60 @@ export const authOptions: NextAuthOptions = {
     },
   },
   callbacks: {
-    // Provision the profile once using the account ID verified by GitHub.
-    async jwt({ token, account, user }) {
-      if (account?.provider !== "github") return token;
+    // Accept only supported OAuth accounts and require Google's verified email claim.
+    signIn({ account, profile }) {
+      if (!account?.providerAccountId?.trim()) return false;
+      if (account.provider === "github") return true;
 
-      const githubUserId = account.providerAccountId;
-      await getSql()`
-        INSERT INTO profiles (github_user_id, display_name)
-        VALUES (${githubUserId}, ${user.name?.trim() || null})
-        ON CONFLICT (github_user_id) DO NOTHING
-      `;
-
-      return { githubUserId, expiresAt: Date.now() + sessionLifetime * 1000 };
+      return account.provider === "google" && !!profile && "email_verified" in profile
+        && profile.email_verified === true && Boolean(profile.email?.trim());
     },
 
-    // Read the current role from PostgreSQL on every session check.
+    // Provision by provider identity and preserve the existing profile and role on repeat sign-in.
+    async jwt({ token, account, user }) {
+      if (!account || (account.provider !== "github" && account.provider !== "google")) return token;
+
+      const { provider, providerAccountId } = account;
+      const displayName = user.name?.trim() || null;
+      const sql = getSql();
+
+      if (provider === "github") {
+        await sql`
+          INSERT INTO profiles (github_user_id, auth_provider, provider_account_id, display_name)
+          VALUES (${providerAccountId}, 'github', ${providerAccountId}, ${displayName})
+          ON CONFLICT (github_user_id) DO UPDATE
+          SET provider_account_id = EXCLUDED.provider_account_id, updated_at = CURRENT_TIMESTAMP
+          WHERE profiles.provider_account_id IS NULL
+        `;
+      } else {
+        await sql`
+          INSERT INTO profiles (auth_provider, provider_account_id, display_name, email)
+          VALUES ('google', ${providerAccountId}, ${displayName}, ${user.email?.trim() ?? null})
+          ON CONFLICT (auth_provider, provider_account_id) DO UPDATE
+          SET email = EXCLUDED.email, updated_at = CURRENT_TIMESTAMP
+          WHERE profiles.email IS DISTINCT FROM EXCLUDED.email
+        `;
+      }
+
+      return { provider, providerAccountId, expiresAt: Date.now() + sessionLifetime * 1000 };
+    },
+
+    // Read current permissions and accept GitHub cookies issued before the migration.
     async session({ session, token }) {
-      if (!token.githubUserId || typeof token.expiresAt !== "number") {
+      const provider = token.provider ?? "github";
+      const accountId = token.providerAccountId ?? token.githubUserId;
+      if (!accountId || typeof token.expiresAt !== "number") {
         return { expires: session.expires };
       }
 
       const expires = new Date(token.expiresAt).toISOString();
       const [user] = (await getSql()`
-        SELECT id, display_name AS name, role
+        SELECT id, display_name AS name, role,
+               CASE WHEN auth_provider = 'google' THEN email END AS email,
+               (first_name IS NOT NULL AND last_name IS NOT NULL AND phone_number IS NOT NULL) AS "profileComplete"
         FROM profiles
-        WHERE github_user_id = ${token.githubUserId}
+        WHERE auth_provider = ${provider}
+          AND (provider_account_id = ${accountId} OR github_user_id = ${provider === "github" ? accountId : null})
       `) as SessionUser[];
 
       return { expires, user };
@@ -79,6 +113,7 @@ export async function getCurrentUser() {
 export async function authorize(requiredRole?: UserRole) {
   const user = await getCurrentUser();
   if (!user) return { user: null, status: 401 } as const;
+  if (user.role === "Customer" && !user.profileComplete) return { user: null, status: 428 } as const;
   if (requiredRole && user.role !== requiredRole) return { user: null, status: 403 } as const;
 
   return { user, status: 200 } as const;

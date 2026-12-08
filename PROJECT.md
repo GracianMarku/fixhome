@@ -9,7 +9,7 @@ All user-facing content must be in Albanian, including navigation, status and ro
 - Next.js App Router with the existing root-level `app/` directory, API Route Handlers, Server Components, and Client Components
 - React, React Hooks, TypeScript, and Tailwind CSS
 - Neon PostgreSQL and direct, parameterized SQL queries through `@neondatabase/serverless`
-- NextAuth with Google OAuth in the next phase. Retain the existing local GitHub sign-in until that replacement is implemented.
+- NextAuth with Google OAuth as the primary sign-in option for customers and GitHub OAuth for existing accounts, including administrators.
 - Polling for automatic synchronization
 - An installable Progressive Web App (PWA) with a Service Worker for basic offline functionality
 - Vercel for deployment and Git and GitHub for version control
@@ -22,21 +22,23 @@ A customer signs in and submits a maintenance request with a service category, t
 
 An administrator signs in, reviews all requests, accepts or rejects pending requests, records rejection reasons, assigns teams, schedules repairs, advances requests through their lifecycle, and records completion notes. Administrators also manage teams and receive notifications about new requests. Maintenance teams have no separate user accounts. Administrators manage their work.
 
-Associate signed-in users with their database profiles using the OAuth provider's stable account ID. The current local integration uses the GitHub account ID. When Google sign-in replaces it, use the stable Google account ID. Give newly authenticated users the Customer role by default. Assign the initial Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
+Associate signed-in users with their database profiles using the verified OAuth provider and its stable account ID. Google sign-in requires a verified email. Matching email addresses never link accounts across providers. Give newly authenticated users the Customer role by default and retain existing roles on repeat sign-in. Assign the Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
 
-After their first successful Google sign-in, customers must complete their profile with a first name, last name, and phone number before using the customer management area. This onboarding requirement does not change the fields or business rules for submitting service requests.
+After sign-in, customers with incomplete profiles must provide a first name, last name, and phone number at `/complete-profile` before using the customer management area. Show the verified Google email as read-only for Google accounts. Validate the editable fields on the server and update only the signed-in customer's profile. Redirect customers to `/dashboard` once they complete the form. Administrators can access their dashboard without customer onboarding. This requirement does not change the fields or business rules for submitting service requests.
 
 ## Service categories
 
-Seed these categories directly in the database.
+Seed the existing English category names directly in the database and display the matching Albanian labels on the public website.
 
-- Electrical
-- Plumbing
-- Sanitary
-- Heating and Air Conditioning
-- Household Appliances
-- General Maintenance
-- Other
+| Database category | Public label |
+| --- | --- |
+| Electrical | Elektrikë |
+| Plumbing | Hidraulikë |
+| Sanitary | Sanitari |
+| Heating and Air Conditioning | Ngrohje dhe klimatizim |
+| Household Appliances | Pajisje shtëpiake |
+| General Maintenance | Mirëmbajtje e përgjithshme |
+| Other | Të tjera |
 
 ## Request lifecycle and business rules
 
@@ -65,11 +67,15 @@ Administrators may reschedule appointments and reassign teams while a request is
 
 Use five main tables: `profiles`, `categories`, `service_requests`, `teams`, and `notifications`. Use PostgreSQL primary keys, foreign keys, constraints, and transactions where appropriate.
 
+Apply `migrations/001_profile_authentication.sql` once to an existing database, or after `schema.sql` when setting up a fresh database. It preserves existing profile IDs, roles, and relationships, backfills GitHub identities, and adds the provider account ID, first name, last name, verified Google email, and phone number.
+
 Store at most one optional image per request in PostgreSQL as `BYTEA` alongside its content type. Accept JPEG, PNG, and WebP files up to 2 MB and validate them on the server. Restrict image retrieval to authorized users and omit image bytes from request list responses. External image storage is outside the project scope.
 
 ## Application pages
 
-The public homepage at `/` is available without authentication. Include FixHome branding, navigation for Ballina, Shërbimet, Rreth nesh, Kontakti, and Kyçu, a service-request call to action, all service categories, a three-step explanation, company information, contact details, and a footer. Use clearly marked placeholders for unpublished company contact details.
+The public homepage at `/` is available without authentication. Include a branded header, hero, services, three-step process, contact section, and footer. The header uses **Ballina**, **Shërbimet**, **Si funksionon?**, **Kontakti**, and **Kyçu**. Use the existing Tailwind setup and a responsive teal-and-white design. Clearly mark unpublished company contact details as placeholders.
+
+The hero title is **Çdo problem në shtëpi, një zgjidhje.** The description is **Raportoni problemin tuaj dhe ekipi ynë kujdeset për riparimin.** The primary action is **Kërko shërbim**. Both **Kyçu** and **Kërko shërbim** lead through the existing sign-in route. Incomplete customers are sent to `/complete-profile`, and completed customers and administrators are sent to their role-specific view of `/dashboard`.
 
 The management application requires sign-in. Enforce role-based access on the server and keep the public homepage and login page outside the authenticated layout.
 
@@ -83,6 +89,8 @@ The management application requires sign-in. Enforce role-based access on the se
 | Profile | Profile |
 
 Use a shared responsive layout where appropriate and build the interface mobile-first.
+
+Completed customers can create requests at `/requests/new`, filter their own requests at `/requests`, view details, and cancel an owned `Pending` request. The request form prefills the profile phone number and saves the phone entered for that request. The dashboard counts `Accepted`, `Scheduled`, and `InProgress` as active and lists the five most recent requests. Customers can update their first name, last name, and phone number from `/profile`. Authentication identity, verified email, and role remain server-controlled.
 
 ## Notifications and synchronization
 
@@ -118,4 +126,4 @@ Make the application installable. Use a Service Worker to cache the application 
 
 Work on one phase at a time. Before implementation, explain the proposed changes, files, and dependencies. After implementation, explain what changed, how it works, and how to test it. Keep changes within the approved phase and leave unrelated files alone.
 
-The public website and Albanian interface build on the existing management navigation and dashboard placeholders, using the local GitHub sign-in and current schema. Implement Google OAuth and first-time customer profile completion in the next phase, before adding service request functionality.
+The public website and Albanian interface build on the existing management navigation and dashboard placeholders. Google OAuth and profile completion precede service request functionality.

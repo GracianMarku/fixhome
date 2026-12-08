@@ -1,8 +1,8 @@
 import "server-only";
 
-import { neon } from "@neondatabase/serverless";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 
-let sql: ReturnType<typeof neon> | undefined;
+let sql: NeonQueryFunction<false, false> | undefined;
 
 // Initialize the server-side query client on first use.
 export function getSql() {

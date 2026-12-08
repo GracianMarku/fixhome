@@ -12,6 +12,7 @@ export async function requireWorkspaceUser(role?: UserRole) {
   const result = await checkAccess(role);
 
   if (result.status === 401) redirect("/login");
+  if (result.status === 428) redirect("/complete-profile");
   if (result.status === 403) redirect("/dashboard");
 
   return result.user;

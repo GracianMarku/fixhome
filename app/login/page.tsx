@@ -28,7 +28,8 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
   return (
     <div className="mt-7 space-y-4">
       {error && <p role="alert" className="text-sm text-red-700">Kyçja nuk u krye. Provoni përsëri.</p>}
-      <AuthButton action="sign-in" />
+      <AuthButton action="sign-in" provider="google" />
+      <AuthButton action="sign-in" provider="github" />
     </div>
   );
 }
