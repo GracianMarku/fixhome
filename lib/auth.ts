@@ -113,8 +113,8 @@ export async function getCurrentUser() {
 export async function authorize(requiredRole?: UserRole) {
   const user = await getCurrentUser();
   if (!user) return { user: null, status: 401 } as const;
-  if (user.role === "Customer" && !user.profileComplete) return { user: null, status: 428 } as const;
   if (requiredRole && user.role !== requiredRole) return { user: null, status: 403 } as const;
+  if (user.role === "Customer" && !user.profileComplete) return { user: null, status: 428 } as const;
 
   return { user, status: 200 } as const;
 }

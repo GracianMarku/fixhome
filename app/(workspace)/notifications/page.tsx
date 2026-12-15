@@ -1,6 +1,8 @@
-import { WorkspacePlaceholder } from "../workspace-placeholder";
+import { requireWorkspaceUser } from "../workspace-access";
+import { NotificationHistory } from "./notification-center";
 
-// Reserve the shared page for each user's notifications.
-export default function NotificationsPage() {
-  return <WorkspacePlaceholder title="Njoftimet" message="Njoftimet tuaja do të shfaqen këtu kur shërbimi i njoftimeve të jetë gati." />;
+// Require a valid workspace session even when opening history directly.
+export default async function NotificationsPage() {
+  await requireWorkspaceUser();
+  return <NotificationHistory />;
 }

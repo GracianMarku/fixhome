@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { offlineMessage, unconfirmedMessage } from "@/lib/connection";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 type FormProps = {
@@ -23,8 +24,12 @@ export function CustomerForm({ endpoint, method = "POST", label, children, openN
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setPending(true);
     setSaved(false);
+    if (!navigator.onLine) {
+      setError(offlineMessage);
+      return;
+    }
+    setPending(true);
     setError("");
 
     try {
@@ -35,7 +40,11 @@ export function CustomerForm({ endpoint, method = "POST", label, children, openN
       }
       const result = await response.json();
       if (!response.ok) {
-        setError(result.error);
+        setError(result.error || unconfirmedMessage);
+        return;
+      }
+      if (method === "PATCH" ? !result.updated : !Number.isInteger(result.id)) {
+        setError(unconfirmedMessage);
         return;
       }
       if (openNewRequest) {
@@ -45,7 +54,7 @@ export function CustomerForm({ endpoint, method = "POST", label, children, openN
         router.refresh();
       }
     } catch {
-      setError("Veprimi nuk u krye. Provoni përsëri.");
+      setError(unconfirmedMessage);
     } finally {
       setPending(false);
     }

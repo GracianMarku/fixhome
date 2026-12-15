@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { InstallButton } from "./pwa";
 
 const sectionLinks = [
   { href: "#home", label: "Ballina" },
@@ -50,6 +51,7 @@ export default function HomePage() {
               <Link href="/login" prefetch={false} className="mt-7 inline-flex min-h-12 items-center rounded-xl bg-teal-100 px-5 py-3 text-sm font-semibold text-teal-950 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 Kërko shërbim
               </Link>
+              <InstallButton />
             </div>
             <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-teal-900 sm:rounded-3xl lg:aspect-[5/4]">
               <Image

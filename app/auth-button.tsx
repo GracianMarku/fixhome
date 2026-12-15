@@ -17,6 +17,10 @@ export function AuthButton(props: AuthButtonProps) {
 
   // Prevent repeat clicks while NextAuth is preparing the redirect.
   async function handleClick() {
+    if (!navigator.onLine) {
+      setFailed(true);
+      return;
+    }
     setPending(true);
     setFailed(false);
 

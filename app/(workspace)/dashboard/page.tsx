@@ -1,3 +1,4 @@
+import { getAdminRequestCounts, listAdminRequests } from "@/lib/admin-requests";
 import Link from "next/link";
 import { getRequestCounts, listCustomerRequests } from "@/lib/customer-requests";
 import { statusLabels } from "@/lib/request-labels";
@@ -52,14 +53,27 @@ async function CustomerDashboard({ customerId }: { customerId: number }) {
 }
 
 // Give administrators a service overview and team assignment shortcuts.
-function AdminDashboard() {
+async function AdminDashboard() {
+  await requireWorkspaceUser("Admin");
+  const [counts, recent] = await Promise.all([getAdminRequestCounts(), listAdminRequests(undefined, 5)]);
+
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Paneli</h1>
       <p className="mt-2 text-sm leading-6 text-stone-600">Shqyrtoni kërkesat për shërbim dhe koordinoni ekipet e mirëmbajtjes.</p>
 
       <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-        <RequestOverview title="Pasqyra e kërkesave për shërbim" message="Numri i kërkesave sipas gjendjes do të shfaqet këtu kur të mund t’i menaxhoni kërkesat." />
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-semibold">Pasqyra e kërkesave për shërbim</h2>
+          <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {counts.map(({ status, count }) => (
+              <div key={status} className="rounded-xl border border-stone-200 p-3">
+                <dt className="text-sm font-medium text-stone-700">{statusLabels[status]}</dt>
+                <dd className="mt-1 text-xl font-semibold text-teal-900">{count}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
         <section aria-labelledby="admin-shortcuts" className="rounded-2xl border border-teal-100 bg-teal-50 p-5 sm:p-6">
           <h2 id="admin-shortcuts" className="text-lg font-semibold text-teal-950">Menaxhimi i ekipeve</h2>
           <ul className="mt-4 space-y-2">
@@ -68,27 +82,13 @@ function AdminDashboard() {
           </ul>
         </section>
       </div>
+      <section className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Kërkesat e fundit</h2>
+          <Link href="/admin/requests" prefetch={false} className={shortcut}>Shiko të gjitha</Link>
+        </div>
+        <RequestList requests={recent} emptyMessage="Nuk ka ende kërkesa." />
+      </section>
     </>
-  );
-}
-
-// List lifecycle states with an explicit unavailable value until data is connected.
-function RequestOverview({ title, message }: { title: string; message: string }) {
-  return (
-    <section aria-labelledby="request-overview" className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6">
-      <h2 id="request-overview" className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-sm leading-6 text-stone-600">{message}</p>
-      <dl className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {Object.values(statusLabels).map((status) => (
-          <div key={status} className="rounded-xl border border-stone-200 px-3 py-3 sm:px-4">
-            <dt className="text-sm font-medium text-stone-700">{status}</dt>
-            <dd className="mt-1 text-xl leading-none text-stone-500">
-              <span aria-hidden="true">—</span>
-              <span className="sr-only">Numri nuk është ende i disponueshëm</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }

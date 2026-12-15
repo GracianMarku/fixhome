@@ -126,4 +126,38 @@ Make the application installable. Use a Service Worker to cache the application 
 
 Work on one phase at a time. Before implementation, explain the proposed changes, files, and dependencies. After implementation, explain what changed, how it works, and how to test it. Keep changes within the approved phase and leave unrelated files alone.
 
-The public website and Albanian interface build on the existing management navigation and dashboard placeholders. Google OAuth and profile completion precede service request functionality.
+## Phase 5 implementation status
+
+The admin request and team pages use the existing server session, Server Components, and parameterized Neon queries. Phase 5 requires no additional migration beyond the profile migration above.
+
+- **5.1** — The administrator dashboard counts all seven statuses across customers and links to the five newest requests. `/admin/requests` supports status and category filters. `/admin/requests/[id]` displays the customer, request, and appointment details and uses the protected image route.
+- **5.2** — Administrators can accept or reject pending requests. Rejections require a reason.
+- **5.3** — Administrators can create, rename, and delete teams at `/admin/teams`. Names must be unique, contain a letter or number, and fit within 120 characters. The existing foreign key protects teams referenced by any request.
+- **5.4** — Administrators can schedule, reassign, reschedule, start and complete work. Enter local Belgrade time to the minute. Missing and repeated daylight-saving times are rejected. Rejection reasons and completion notes are limited to 2,000 characters.
+
+The admin API accepts form data for writes. Use `GET /api/admin/requests` with optional `status` and `category` (category ID), or `GET /api/admin/requests/[id]` for details. Send `PATCH` to the detail route with one action from the table.
+
+| Action | Additional fields |
+| --- | --- |
+| `accept`, `start` | None |
+| `reject` | `reason` |
+| `schedule` | `teamId`, `scheduledAt` in `YYYY-MM-DDTHH:mm` format |
+| `reschedule` | Both scheduling fields and the current `version` from request details |
+| `complete` | `note` |
+
+Use `GET` and `POST` on `/api/admin/teams`, and `PATCH` and `DELETE` on `/api/admin/teams/[id]`. Creation and renaming require `name`.
+
+Each successful request change inserts a persistent customer notification in the same SQL statement. Stale or unchanged schedule edits return 409.
+
+Isolated PostgreSQL checks with simulated sessions covered the request queries, role checks, transitions, team constraints, and notification rollback. The project owner also reported successful manual customer and administrator lifecycle testing.
+
+## Phase 6 implementation status
+
+The shared workspace bell displays the unread count and five recent notifications. The `/notifications` page filters the full history by all or unread. Both use the authenticated recipient's feed and link to the appropriate customer or administrator details page.
+
+- `GET /api/notifications` returns private, newest-first history and the unread count. A poll with a matching `X-Notification-Version` skips unchanged history. The optional `X-Sync-Requests: 1` header requests a change indicator for accessible service requests.
+- `PATCH /api/notifications/[id]` records the first read time. The notification link includes its ID in the `notification` query parameter. Only after the authorized details view mounts does it send the receipt with the associated `requestId`. Opening the bell or history leaves notifications unread.
+- The workspace checks immediately and about every five seconds, with one poll at a time. The first successful fetch establishes a silent baseline. Later unread IDs generate temporary toasts once per mounted workspace, including missed events after reconnecting.
+- Dashboard, list, and details pages refresh their Server Components when request data changes. Editing a request defers automatic refresh. The active URL and filters stay in place. Session changes clear the feed.
+
+The existing notifications table, indexes, and atomic event writes are reused. No new migration is required. Isolated PostgreSQL tests covered recipient isolation, counts, receipts, workflow events, and retries. React DOM checks used simulated networking, timers, and navigation. Live OAuth, cross-browser synchronization, and mobile layout verification remain manual checks.

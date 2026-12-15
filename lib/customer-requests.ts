@@ -5,7 +5,7 @@ import { statusLabels, type RequestStatus } from "@/lib/request-labels";
 
 export type Category = { id: number; name: string };
 export type RequestSummary = { id: number; title: string; category: string; status: RequestStatus; createdAt: Date };
-type RequestDetails = RequestSummary & {
+export type RequestDetails = RequestSummary & {
   description: string; address: string; phoneNumber: string; hasImage: boolean;
   scheduledAt: Date | null; rejectionReason: string | null; completionNote: string | null; team: string | null;
 };

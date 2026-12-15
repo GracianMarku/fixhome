@@ -1,13 +1,26 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { offlineMessage, unconfirmedMessage } from "@/lib/connection";
 import { completeProfile } from "./actions";
 
 const inputClass = "mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2.5 text-base text-stone-950 focus:border-teal-700 focus:outline-2 focus:outline-teal-700";
 
+// Keep the controlled fields intact on network failure and let Next handle redirects.
+async function saveProfile(previous: string | null, data: FormData) {
+  if (!navigator.onLine) return offlineMessage;
+  try {
+    return await completeProfile(previous, data);
+  } catch (error) {
+    unstable_rethrow(error);
+    return unconfirmedMessage;
+  }
+}
+
 // Preserve the customer's entries when server validation asks for a correction.
 export function ProfileForm({ email }: { email: string | null }) {
-  const [error, action, pending] = useActionState(completeProfile, null);
+  const [error, action, pending] = useActionState(saveProfile, null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
