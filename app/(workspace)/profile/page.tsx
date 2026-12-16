@@ -2,14 +2,36 @@ import { notFound } from "next/navigation";
 import { getCustomerProfile } from "@/lib/customer-requests";
 import { CustomerForm } from "../customer-form";
 import { requireWorkspaceUser } from "../workspace-access";
-import { WorkspacePlaceholder } from "../workspace-placeholder";
 
 const inputClass = "mt-1.5 block w-full rounded-lg border border-stone-300 px-3 py-2.5 text-base";
 
 // Show editable fields only to customers and keep the verified email read-only.
 export default async function ProfilePage() {
   const user = await requireWorkspaceUser();
-  if (user.role === "Admin") return <WorkspacePlaceholder title="Profili im" message="Këtu do të mund t’i përditësoni të dhënat e profilit tuaj." />;
+  if (user.role === "Admin") {
+    return (
+      <section className="max-w-lg">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Profili im</h1>
+        <dl className="mt-6 space-y-4 rounded-2xl border border-stone-200 bg-white p-5 wrap-anywhere sm:p-7">
+          <div>
+            <dt className="text-sm font-medium text-stone-600">Emri</dt>
+            <dd>{user.name ?? "Emri nuk është dhënë"}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-medium text-stone-600">Roli</dt>
+            <dd>Administrator</dd>
+          </div>
+          {user.email && (
+            <div>
+              <dt className="text-sm font-medium text-stone-600">Emaili i verifikuar</dt>
+              <dd>{user.email}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+    );
+  }
+
   const profile = await getCustomerProfile(user.id);
   if (!profile) notFound();
 

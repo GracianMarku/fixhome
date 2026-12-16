@@ -161,3 +161,33 @@ The shared workspace bell displays the unread count and five recent notification
 - Dashboard, list, and details pages refresh their Server Components when request data changes. Editing a request defers automatic refresh. The active URL and filters stay in place. Session changes clear the feed.
 
 The existing notifications table, indexes, and atomic event writes are reused. No new migration is required. Isolated PostgreSQL tests covered recipient isolation, counts, receipts, workflow events, and retries. React DOM checks used simulated networking, timers, and navigation. Live OAuth, cross-browser synchronization, and mobile layout verification remain manual checks.
+
+## Phase 7 implementation status
+
+The root layout links the Albanian manifest and Apple touch icon. The install option uses the browser's install prompt when available and gives Safari instructions on iOS. Service Worker registration at `/sw.js` runs only in a secure production context. A manifest without a new worker or Cache Storage entries is expected under `next dev`.
+
+The worker installs only the public offline document and four PNG icons under `/pwa/v1/`. It fetches them without credentials and checks their content types and cache policies. Supported document navigations use the network first and fall back to the Albanian retry page on network failure. The worker never stores visited pages, API responses, request photos, OAuth traffic, or submissions. An offline banner and form error messages explain when changes cannot be confirmed.
+
+## Phase 8 deployment preparation
+
+The customer and administrator pages are implemented. Customers can edit their contact profile. Administrators see a read-only profile with their display name, role and verified email when available. The owner reported successful manual testing of both modules, the request lifecycle, teams, notifications and synchronization before deployment.
+
+Use the existing Vercel project for `https://fixhome-jade.vercel.app`. Keep all seven settings server-side. Set `NEXTAUTH_URL` to the production origin and configure `NEXTAUTH_SECRET`, `DATABASE_URL`, `GITHUB_ID`, `GITHUB_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Production.
+
+- GitHub callback — `https://fixhome-jade.vercel.app/api/auth/callback/github`
+- Google redirect URI — `https://fixhome-jade.vercel.app/api/auth/callback/google`
+
+The read-only check of the locally configured Neon database found the five tables, seven categories, migration 001 columns and constraints, and no missing GitHub backfills. No migration is pending there. Confirm Vercel targets the intended database before release. Do not rerun the schema or migration on an initialized database.
+
+### Local release checks
+
+TypeScript, ESLint and the production build passed. With the production origin supplied to the local server, NextAuth generated both callback URLs above. Anonymous request, image, admin team, admin request and notification API reads returned 401 with private, no-store headers. In a fresh local Chrome context, the production worker activated, cached only the five shell files and served the offline page for a disconnected dashboard navigation.
+
+### Pending production checks
+
+- Sign in with both providers, complete onboarding, verify role redirects and account isolation, and sign out.
+- Test private requests and photos with separate accounts. Repeat cancellation, rejection, scheduling, reassignment, completion and team deletion checks.
+- Verify notification persistence, read receipts, polling and reconnect behavior across sessions.
+- On mobile and desktop, check layout, installation, worker activation, the five public cache entries, offline navigation, unsuccessful offline submissions and recovery.
+
+Deployment and end-to-end verification on Vercel remain pending.

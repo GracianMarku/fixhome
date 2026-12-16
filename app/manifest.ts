@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 // Next.js publishes and links this manifest at /manifest.webmanifest.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "FixHome — Home Maintenance Management System",
+    name: "FixHome — Mirëmbajtje dhe riparime për shtëpi",
     short_name: "FixHome",
     description: "Kërkoni shërbime mirëmbajtjeje dhe ndiqni riparimet në shtëpinë tuaj.",
     lang: "sq",

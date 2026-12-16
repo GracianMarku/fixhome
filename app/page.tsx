@@ -97,12 +97,11 @@ export default function HomePage() {
           <div className="grid gap-5 rounded-2xl border border-stone-200 bg-white p-5 sm:p-7 lg:grid-cols-2 lg:items-start lg:gap-12">
             <div>
               <h2 id="contact-title" className={sectionTitle}>Kontakti</h2>
-              <p className="mt-3 text-sm leading-6 text-stone-600">Të dhënat e kontaktit të FixHome do të publikohen më vonë.</p>
             </div>
             <dl className="divide-y divide-stone-200 text-sm">
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Telefoni</dt><dd className="text-stone-600">[Numri i telefonit]</dd></div>
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Emaili</dt><dd className="text-stone-600">[Adresa e emailit]</dd></div>
-              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Adresa</dt><dd className="text-stone-600">[Adresa e kompanisë]</dd></div>
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Telefoni</dt><dd className="text-stone-600">+38349111222</dd></div>
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Emaili</dt><dd className="text-stone-600">fixhome@gmail.com</dd></div>
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2"><dt className="font-medium">Adresa</dt><dd className="text-stone-600">Prishtine, Kosove</dd></div>
             </dl>
           </div>
         </section>
