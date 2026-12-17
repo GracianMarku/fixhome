@@ -33,3 +33,49 @@ body {
 body > .min-h-dvh {
   min-height: var(--safe-height);
 }
+
+/* Let the two list pages fill the space between the existing navigation and footer. */
+@media (min-width: 64rem) and (min-height: 30rem) {
+  /* Hidden routes retained by React must not constrain the next admin page. */
+  body > .min-h-dvh:has(#workspace-content .list-page:not([style*="display: none"])) {
+    height: var(--safe-height);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  #main-content:has(> .list-page),
+  #workspace-content:has(.list-page),
+  #workspace-content > div:has(> .list-page),
+  .list-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  #workspace-content > div:has(> .list-page) {
+    width: 100%;
+  }
+
+  #workspace-content > div:has(> .list-page),
+  .list-page {
+    flex: 1;
+  }
+
+  .list-scroll {
+    position: relative;
+    flex: 1 1 0px;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+}
+
+.status-dialog {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  width: min(40rem, 100% - var(--safe-left) - var(--safe-right) - 2rem);
+}
+
+html:has(dialog.status-dialog[open]) {
+  overflow: hidden;
+}

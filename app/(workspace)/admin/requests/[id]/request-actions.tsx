@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type { Team } from "@/lib/admin-teams";
 import type { RequestStatus } from "@/lib/request-labels";
 import { AdminForm, button, field } from "../../admin-form";
@@ -31,33 +30,34 @@ export function RequestActions({ id, status, teams, teamId, scheduledAt, version
           </button>
         </>
       )}
-      {(status === "Accepted" || scheduled) && (
+      {(status === "Accepted" || scheduled || status === "InProgress") && (
         <div key={version} className="space-y-3 border-t border-stone-200 pt-4">
-          <h2 className="text-lg font-semibold">{scheduled ? "Ndrysho vizitën" : "Planifiko vizitën"}</h2>
-          {teams.length ? (
+          <input type="hidden" name="version" value={version} />
+          {teams.length > 0 && (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="min-w-0 flex-1 basis-48 text-sm font-medium">
+                Ekipi i mirëmbajtjes (opsional)
+                <select name="teamId" defaultValue={teamId ?? ""} className={field}>
+                  <option value="">Pa ekip të caktuar</option>
+                  {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+                </select>
+              </label>
+              <button name="action" value="assign" formNoValidate
+                className="min-h-11 rounded-xl border border-teal-200 px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50">
+                Ruaj ekipin
+              </button>
+            </div>
+          )}
+          {status !== "InProgress" && (
             <>
-              <input type="hidden" name="version" value={version} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="min-w-0 text-sm font-medium">
-                  Ekipi i mirëmbajtjes
-                  <select name="teamId" required defaultValue={teamId ?? ""} className={field}>
-                    <option value="">Zgjidhni ekipin</option>
-                    {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
-                  </select>
-                </label>
-                <label className="min-w-0 text-sm font-medium">
-                  Data dhe ora
-                  <input type="datetime-local" name="scheduledAt" required defaultValue={scheduledAt} className={field} />
-                </label>
-              </div>
+              <label className="block min-w-0 text-sm font-medium">
+                Data dhe ora e vizitës
+                <input type="datetime-local" name="scheduledAt" required defaultValue={scheduledAt} className={field} />
+              </label>
               <button name="action" value={scheduled ? "reschedule" : "schedule"} className={button}>
                 {scheduled ? "Ruaj ndryshimet" : "Planifiko vizitën"}
               </button>
             </>
-          ) : (
-            <Link href="/admin/teams" prefetch={false} className="text-teal-800 underline">
-              Shtoni një ekip për të planifikuar vizitën
-            </Link>
           )}
         </div>
       )}

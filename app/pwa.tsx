@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 type InstallPrompt = Event & {
   prompt(): Promise<void>;
@@ -8,6 +8,7 @@ type InstallPrompt = Event & {
 };
 
 const Installation = createContext<ReactNode>(null);
+const iosInstructions = "Hapni FixHome në Safari. Prekni butonin e ndarjes, zgjidhni “Shto në ekranin kryesor” dhe pastaj “Shto”.";
 
 // Keep browser-only connectivity checks out of the server render.
 function subscribeConnection(update: () => void) {
@@ -35,6 +36,7 @@ export function AppInstallation({ children }: { children: ReactNode }) {
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [ios, setIos] = useState(false);
   const [failed, setFailed] = useState(false);
+  const instructions = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !window.isSecureContext) return;
@@ -45,7 +47,6 @@ export function AppInstallation({ children }: { children: ReactNode }) {
 
     const display = window.matchMedia("(display-mode: standalone)");
     const standalone = () => display.matches || (navigator as Navigator & { standalone?: boolean }).standalone;
-    const safari = /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent);
     const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent)
       || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
@@ -64,7 +65,7 @@ export function AppInstallation({ children }: { children: ReactNode }) {
 
     function updateDisplay() {
       if (standalone()) hide();
-      else setIos(appleMobile && safari);
+      else setIos(appleMobile);
     }
 
     updateDisplay();
@@ -80,7 +81,11 @@ export function AppInstallation({ children }: { children: ReactNode }) {
 
   // Both acceptance and dismissal consume the browser's single-use invitation.
   async function install() {
-    if (!prompt) return;
+    if (!prompt) {
+      if (instructions.current?.showModal) instructions.current.showModal();
+      else window.alert(iosInstructions);
+      return;
+    }
     setPrompt(null);
     try {
       await prompt.prompt();
@@ -91,15 +96,26 @@ export function AppInstallation({ children }: { children: ReactNode }) {
   }
 
   let option: ReactNode = null;
-  if (prompt) {
+  if (prompt || ios) {
     option = (
-      <button type="button" onClick={install}
-        className="mt-3 block min-h-11 rounded-xl border border-teal-200 bg-white px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50">
-        Instalo aplikacionin
-      </button>
+      <>
+        <button type="button" onClick={install} aria-haspopup={prompt ? undefined : "dialog"}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-200 bg-white px-2 py-1.5 text-left text-xs font-semibold text-teal-900 hover:bg-teal-50 sm:px-3 sm:text-sm">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" className="shrink-0"
+            fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+          Instalo aplikacionin
+        </button>
+        {!prompt && (
+          <dialog ref={instructions} aria-label="Instalo aplikacionin" className="m-auto w-[min(22rem,90vw)] rounded-2xl bg-white p-5 text-sm leading-6 text-stone-800 shadow-xl backdrop:bg-stone-950/30">
+            <p>{iosInstructions}</p>
+            <button type="button" onClick={() => instructions.current?.close()}
+              className="mt-3 min-h-11 rounded-xl bg-teal-800 px-4 font-semibold text-white">Mbyll</button>
+          </dialog>
+        )}
+      </>
     );
-  } else if (ios) {
-    option = <p className="mt-3 text-sm">Për instalim në Safari, hapni menynë e ndarjes dhe zgjidhni “Shto në ekranin kryesor”.</p>;
   } else if (failed) {
     option = <p role="alert" className="mt-3 text-sm">Instalimi nuk u hap. Provoni nga menyja e shfletuesit.</p>;
   }
@@ -107,7 +123,7 @@ export function AppInstallation({ children }: { children: ReactNode }) {
   return <Installation.Provider value={option}>{children}</Installation.Provider>;
 }
 
-// Show the option only on the public homepage and in the signed-in navigation.
+// Share installation controls between the website header and admin sidebar.
 export function InstallButton() {
   return useContext(Installation);
 }

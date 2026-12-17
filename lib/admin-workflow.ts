@@ -5,12 +5,12 @@ import { parseId } from "./customer-requests";
 import { getSql } from "./db";
 
 type Change = {
-  from: "Pending" | "Accepted" | "Scheduled" | "InProgress";
-  to: "Accepted" | "Rejected" | "Scheduled" | "InProgress" | "Completed";
+  from: "Pending" | "Accepted" | "Scheduled" | "InProgress" | null;
+  to: "Accepted" | "Rejected" | "Scheduled" | "InProgress" | "Completed" | null;
   message: string;
   reason?: string;
   note?: string;
-  teamId?: number;
+  teamId?: number | null;
   appointment?: string;
   version?: string;
 };
@@ -49,14 +49,24 @@ export function requestChange(data: FormData): Change | null {
     if (!reason) return null;
     return { from: "Pending", to: "Rejected", reason, message: "Kërkesa juaj u refuzua." };
   }
-  if (action === "schedule" || action === "reschedule") {
-    const teamId = parseId(data.get("teamId"));
-    const appointment = parseAppointment(data.get("scheduledAt"));
-    if (!teamId || !appointment) return null;
-    if (action === "schedule") {
-      return { from: "Accepted", to: "Scheduled", teamId, appointment, message: "Vizita juaj u planifikua." };
-    }
+  if (action === "schedule" || action === "reschedule" || action === "assign") {
+    // An omitted field keeps the existing team. An explicit empty option clears it.
+    const rawTeam = data.get("teamId");
+    const teamId = rawTeam === null ? undefined : parseId(rawTeam);
+    if (data.getAll("teamId").length > 1 || (rawTeam !== null && rawTeam !== "" && !teamId)) return null;
     const version = requiredText(data.get("version"));
+    if (action === "assign") {
+      if (!version || teamId === undefined) return null;
+      return {
+        from: null, to: null, teamId, version,
+        message: teamId ? "Ekipi për kërkesën tuaj u caktua." : "Kërkesa juaj tani është pa ekip të caktuar.",
+      };
+    }
+    const appointment = parseAppointment(data.get("scheduledAt"));
+    if (!appointment) return null;
+    if (action === "schedule") {
+      return { from: "Accepted", to: "Scheduled", teamId, appointment, version: version ?? undefined, message: "Vizita juaj u planifikua." };
+    }
     if (!version) return null;
     return {
       from: "Scheduled", to: "Scheduled", teamId, appointment, version,
@@ -77,6 +87,8 @@ export function requestChange(data: FormData): Change | null {
 // Only a successful conditional update can produce a notification in this statement.
 export async function applyRequestChange(id: number, change: Change) {
   const team = change.teamId ?? null;
+  const updateTeam = change.teamId !== undefined;
+  const teamOnly = change.from === null;
   const date = change.appointment ?? null;
   const version = change.version ?? null;
   const [result] = await getSql()`
@@ -84,18 +96,21 @@ export async function applyRequestChange(id: number, change: Change) {
       SELECT id FROM teams WHERE id = ${team} FOR KEY SHARE
     ), changed AS (
       UPDATE service_requests
-      SET status = ${change.to}, updated_at = CURRENT_TIMESTAMP,
+      SET status = COALESCE(${change.to}::text, status), updated_at = CURRENT_TIMESTAMP,
           rejection_reason = ${change.reason ?? null}, completion_note = ${change.note ?? null},
-          team_id = COALESCE(${team}::int, team_id),
+          team_id = CASE WHEN ${updateTeam} THEN ${team}::int ELSE team_id END,
           scheduled_at = COALESCE(${date}::timestamptz, scheduled_at)
-      WHERE id = ${id} AND status = ${change.from}
-        AND (${version}::text IS NULL OR updated_at::text = ${version})
-        AND (${team}::int IS NULL OR (
-          EXISTS (SELECT FROM valid_team)
-          AND ${date}::timestamptz > CURRENT_TIMESTAMP
-          AND (status <> 'Scheduled' OR team_id IS DISTINCT FROM ${team}
-               OR scheduled_at IS DISTINCT FROM ${date}::timestamptz)
+      WHERE id = ${id}
+        AND (status = ${change.from} OR (
+          ${teamOnly} AND status IN ('Accepted', 'Scheduled', 'InProgress')
+          AND team_id IS DISTINCT FROM ${team}::int
         ))
+        AND (${version}::text IS NULL OR updated_at::text = ${version})
+        AND (${team}::int IS NULL OR EXISTS (SELECT FROM valid_team))
+        AND (${date}::timestamptz IS NULL OR ${date}::timestamptz > CURRENT_TIMESTAMP)
+        AND (${change.to}::text IS DISTINCT FROM 'Scheduled' OR status <> 'Scheduled'
+             OR (${updateTeam} AND team_id IS DISTINCT FROM ${team}::int)
+             OR scheduled_at IS DISTINCT FROM ${date}::timestamptz)
       RETURNING id, customer_id
     ), notified AS (
       INSERT INTO notifications (recipient_id, service_request_id, event_id, message)

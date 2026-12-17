@@ -1,5 +1,6 @@
+import { compressedPhotoBytes } from "@/lib/photo-limits";
+
 const maxOriginalBytes = 25 * 1024 * 1024;
-const uploadLimit = 2 * 1024 * 1024;
 
 export class PhotoError extends Error {}
 
@@ -45,7 +46,7 @@ export async function compressPhoto(file: File): Promise<Blob> {
       for (const quality of [0.85, 0.77, 0.69]) {
         const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
         if (!blob?.size || blob.type !== "image/jpeg") throw new PhotoError("Fotografia nuk mund të ruhet si JPEG.");
-        if (blob.size < uploadLimit) return blob;
+        if (blob.size <= compressedPhotoBytes) return blob;
       }
     }
     throw new PhotoError("Fotografia mbetet shumë e madhe. Zgjidhni një fotografi tjetër.");

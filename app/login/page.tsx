@@ -19,9 +19,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
   );
 }
 
-// Send signed-in users to the dashboard and show OAuth failures generically.
+// Resolve signed-in visitors by role and show OAuth failures generically.
 async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
-  if (await getCurrentUser()) redirect("/dashboard");
+  const user = await getCurrentUser();
+  if (user) redirect(user.role === "Admin" ? "/dashboard" : "/");
 
   const { error } = await searchParams;
 

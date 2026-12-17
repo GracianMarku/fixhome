@@ -32,8 +32,9 @@ export async function PATCH(request: Request, context: RouteContext<"/api/admin/
   if (!change) {
     const action = data?.get("action");
     if (action === "schedule" || action === "reschedule") {
-      return apiError(400, "Zgjidhni një ekip dhe një orar të vlefshëm në të ardhmen. Shmangni orët e ndërrimit sezonal.");
+      return apiError(400, "Zgjidhni një orar të vlefshëm në të ardhmen. Kontrolloni ekipin nëse e keni zgjedhur.");
     }
+    if (action === "assign") return apiError(400, "Kontrolloni ekipin dhe rifreskoni kërkesën.");
     if (action === "reject") return apiError(400, "Shkruani arsyen e refuzimit (deri në 2000 karaktere).");
     if (action === "complete") return apiError(400, "Shkruani shënimin e përfundimit (deri në 2000 karaktere).");
     return apiError(400, "Veprimi nuk është i vlefshëm.");

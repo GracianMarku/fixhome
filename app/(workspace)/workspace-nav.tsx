@@ -2,28 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { UserRole } from "@/types/next-auth";
 
-const sharedLinks = [
+const links = [
+  { href: "/dashboard", label: "Paneli" },
+  { href: "/admin/requests", label: "Të gjitha kërkesat" },
+  { href: "/admin/teams", label: "Ekipet" },
   { href: "/notifications", label: "Njoftimet" },
   { href: "/profile", label: "Profili im" },
 ];
 
-const roleLinks = {
-  Customer: [
-    { href: "/requests", label: "Kërkesat e mia" },
-    { href: "/requests/new", label: "Kërkesë e re" },
-  ],
-  Admin: [
-    { href: "/admin/requests", label: "Të gjitha kërkesat" },
-    { href: "/admin/teams", label: "Ekipet" },
-  ],
-};
-
-// Select the longest matching path so New Request has its own active state.
-export function WorkspaceNav({ role }: { role: UserRole }) {
+// Highlight the current administration section on nested pages.
+export function WorkspaceNav() {
   const pathname = usePathname();
-  const links = [{ href: "/dashboard", label: "Paneli" }, ...roleLinks[role], ...sharedLinks];
   const active = links
     .filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`))
     .reduce((best, link) => (link.href.length > best.length ? link.href : best), "");

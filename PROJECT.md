@@ -18,19 +18,19 @@ Keep the existing stack. Additional frameworks, ORMs, external backend services,
 
 ## Roles and request workflow
 
-A customer signs in and submits a maintenance request with a service category, title, problem description, address, phone number, and optionally one photo. Customers can view their own requests and details, track status, cancel pending requests, and receive and read their personal notifications.
+A customer signs in and submits a maintenance request with a service category, problem description, address and phone number. A title and up to three photos are optional. A missing or whitespace-only title defaults to the selected category’s Albanian name. Customers can view their own requests and details, track status, cancel pending requests, and receive and read their personal notifications.
 
 An administrator signs in, reviews all requests, accepts or rejects pending requests, records rejection reasons, assigns teams, schedules repairs, advances requests through their lifecycle, and records completion notes. Administrators also manage teams and receive notifications about new requests. Maintenance teams have no separate user accounts. Administrators manage their work.
 
 Associate signed-in users with their database profiles using the verified OAuth provider and its stable account ID. Google sign-in requires a verified email. Matching email addresses never link accounts across providers. Give newly authenticated users the Customer role by default and retain existing roles on repeat sign-in. Assign the Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
 
-After sign-in, customers with incomplete profiles must provide a first name, last name, and phone number at `/complete-profile` before using the customer management area. Show the verified Google email as read-only for Google accounts. Validate the editable fields on the server and update only the signed-in customer's profile. Redirect customers to `/dashboard` once they complete the form. Administrators can access their dashboard without customer onboarding. This requirement does not change the fields or business rules for submitting service requests.
+After sign-in, customers with incomplete profiles must provide a first name, last name, and phone number at `/complete-profile` before using the customer management area. Show the verified Google email as read-only for Google accounts. Validate the editable fields on the server and update only the signed-in customer's profile. Return customers to their selected request form or to the homepage after onboarding. Administrators can access their dashboard without customer onboarding. This requirement does not change the fields or business rules for submitting service requests.
 
 ## Service categories
 
-Seed the existing English category names directly in the database and display the matching Albanian labels on the public website.
+Keep all seven seeded categories in the database. The homepage, request form and creation API offer only the first six services below. Existing requests in Other remain accessible and administrators can still filter by that category.
 
-| Database category | Public label |
+| Database category | Albanian label |
 | --- | --- |
 | Electrical | Elektrikë |
 | Plumbing | Hidraulikë |
@@ -49,7 +49,7 @@ The backend enforces these transitions. Every new request starts in `Pending`.
 | `Pending` | `Accepted` | An administrator accepts the request. |
 | `Pending` | `Rejected` | An administrator rejects the request and provides a reason. |
 | `Pending` | `Cancelled` | The customer who owns the request cancels it. |
-| `Accepted` | `Scheduled` | An administrator assigns a valid team and schedules a valid repair date and time. |
+| `Accepted` | `Scheduled` | An administrator schedules a valid repair date and time, with or without a team. |
 | `Scheduled` | `InProgress` | An administrator starts the repair. |
 | `InProgress` | `Completed` | An administrator completes the repair and provides a completion note. |
 
@@ -61,40 +61,46 @@ Save status changes and their corresponding notifications atomically. Repeated s
 
 Use `Europe/Belgrade` as the application timezone. Store appointment timestamps in UTC using PostgreSQL `TIMESTAMPTZ`. A new appointment cannot be scheduled in the past.
 
-Administrators may reschedule appointments and reassign teams while a request is `Scheduled`. Notify the customer when an appointment or its assigned team changes. Prevent deletion of any team referenced by an existing service request. Keep team management and scheduling simple, without advanced availability or scheduling algorithms.
+Administrators may reschedule a `Scheduled` visit. They can assign, change or clear a team independently in `Accepted`, `Scheduled` or `InProgress` using **Ruaj ekipin**. An unassigned request shows “Pa ekip të caktuar” and can progress through completion. Notify the customer when an appointment or its assigned team changes. Prevent deletion of any team referenced by an existing service request. Keep team management and scheduling simple, without advanced availability or scheduling algorithms.
 
 ## Database and request images
 
-Use five main tables: `profiles`, `categories`, `service_requests`, `teams`, and `notifications`. Use PostgreSQL primary keys, foreign keys, constraints, and transactions where appropriate.
+Use six main tables including `profiles`, `categories`, `service_requests`, `service_request_photos`, `teams`, and `notifications`. Use PostgreSQL primary keys, foreign keys, constraints, and transactions where appropriate.
 
 Apply `migrations/001_profile_authentication.sql` once to an existing database, or after `schema.sql` when setting up a fresh database. It preserves existing profile IDs, roles, and relationships, backfills GitHub identities, and adds the provider account ID, first name, last name, verified Google email, and phone number.
 
-Store at most one optional image per request in PostgreSQL as `BYTEA` alongside its content type. Accept JPEG, PNG, and WebP files up to 2 MB and validate them on the server. Restrict image retrieval to authorized users and omit image bytes from request list responses. External image storage is outside the project scope.
+Apply `migrations/002_request_photos_optional_teams.sql` once after 001 and before running this version. It creates ordered photo slots 1–3 with a cascading foreign key, copies old photos to slot 1 and retains the original columns for compatibility. Allow storage for a second copy of existing photos. The revised scheduling constraint still requires an appointment for scheduled, in-progress and completed requests.
 
-The new request form accepts a local photo up to 25 MiB. The browser decodes JPEG, PNG and WebP, and attempts HEIC/HEIF only through native decoding. If decoding fails, the customer can replace or remove the photo. The unnamed file picker keeps original bytes out of the submitted form.
+Customers can select a gallery batch or take individual photos, preview the count and remove each photo. The unnamed inputs never submit originals. The browser processes one file at a time up to 25 MiB per original. JPEG, PNG and WebP are supported, with HEIC/HEIF only where native decoding succeeds. Canvas respects orientation and proportions, avoids upscaling, flattens transparency on white and starts at 1920 pixels maximum and JPEG quality 0.85. Quality and dimensions decrease until each file fits 1 MiB. Processing and unresolved errors block submission.
 
-Canvas produces a JPEG with a maximum edge of 1920 pixels, preserving the decoded orientation and proportions without upscaling. Transparent areas use a white background. Encoding starts at quality 0.85 and retries with lower quality and smaller dimensions until the result is below 2 MiB. The preview uses that same JPEG. Submission is blocked during processing and while a photo error remains. The API still limits the full multipart request to 2 MiB plus 64 KiB, below the default Vercel Functions limit of 4.5 MB.
+The API checks the file count, signatures, content types, 2 MiB per file and 3 MiB total. Multipart bodies are limited to 3 MiB plus 64 KiB, below the 4.5 MB Vercel Functions limit. One SQL statement creates the request, photos and administrator notifications with duplicate submission protection. Lists omit image bytes. Both roles use the same enlarged photo viewer. Only the owner or an administrator can fetch private, no-store images at `/api/requests/[id]/image?photo=1` through slot 3. Old links without a position return the first photo.
 
-## Application pages
+## Website and administration layouts
 
-The public homepage at `/` is available without authentication. Include a branded header, hero, services, three-step process, contact section, and footer. The header uses **Ballina**, **Shërbimet**, **Si funksionon?**, **Kontakti**, and **Kyçu**. Use the existing Tailwind setup and a responsive teal-and-white design. Clearly mark unpublished company contact details as placeholders.
+The single App Router root layout keeps the manifest, installation prompt, safe areas and connection banner in place. The URL-neutral `app/(workspace)` group includes the homepage and account routes. Its server layout reads the current session and renders either the public/customer website or the administrator workspace. Page and API guards independently enforce authorization. The login and onboarding routes remain separate.
 
-The hero title is **Çdo problem në shtëpi, një zgjidhje.** The description is **Raportoni problemin tuaj dhe ekipi ynë kujdeset për riparimin.** The primary action is **Kërko shërbim**. Both **Kyçu** and **Kërko shërbim** lead through the existing sign-in route. Incomplete customers are sent to `/complete-profile`, and completed customers and administrators are sent to their role-specific view of `/dashboard`.
+- **Website** — Visitors and customers share the FixHome header, homepage, footer and responsive menu. Ballina, Shërbimet, Rreth nesh and Kontakti lead to the homepage sections. The website retains the company contacts, three-step process and installation option. Signed-in customers have an account menu, notification bell and sign-out control.
+- **Administration** — Administrators use the existing dashboard, management navigation, statistics, request tools and team management. Customer visits to the old dashboard return to the website. Shared profile and notification URLs stay inside the correct role's layout.
+- **Session and navigation** — Both providers remain available at `/login`. Ordinary sign-in returns customers to the homepage and administrators to `/dashboard`. Incomplete customers must complete their profile first. Only fixed internal destinations and a numeric request category are accepted for redirects.
 
-The management application requires sign-in. Enforce role-based access on the server and keep the public homepage and login page outside the authenticated layout.
-
-| Customer | Admin |
+| URL | Behavior |
 | --- | --- |
-| Dashboard | Dashboard |
-| Create Request | All Requests |
-| My Requests | Request Details |
-| Request Details | Teams |
-| Notifications | Notifications |
-| Profile | Profile |
+| `/` | Public company website and six service cards using live category IDs, translated names and local illustrations |
+| `/requests/new` | General request form, or a preselected service with `?category=<id>` |
+| `/requests` | Customer-owned cards with dates, status, appointment and filters |
+| `/requests/[id]` | Owned request, progress, protected photos, notes and pending cancellation |
+| `/profile` | Editable customer name and phone, or read-only administrator profile |
+| `/notifications` | Recipient-only history and links to the appropriate request view |
+| `/dashboard` | Administrator statistics and shortcuts |
+| `/admin/requests`, `/admin/requests/[id]`, `/admin/teams` | Administrator-only management |
 
-Use a shared responsive layout where appropriate and build the interface mobile-first.
+The hero contains the headline, introduction and photograph. Customers start requests from the service cards, arranged in one column on phones, two on tablets and three on desktop. Service links use database IDs and the server checks availability before selection. Anonymous request visits start Google sign-in with the validated request URL. Incomplete customers carry this destination through `/complete-profile`. The server action rebuilds the allowed destination and the request page checks the category again. Invalid selections fall back to the general form. The API checks service availability during the insert.
 
-Completed customers can create requests at `/requests/new`, filter their own requests at `/requests`, view details, and cancel an owned `Pending` request. The request form prefills the profile phone number and saves the phone entered for that request. The dashboard counts `Accepted`, `Scheduled`, and `InProgress` as active and lists the five most recent requests. Customers can update their first name, last name, and phone number from `/profile`. Authentication identity, verified email, and role remain server-controlled.
+The form prefills the profile phone number and saves the number entered for that request. A confirmed creation shows links to the request, the list and the homepage. The progress indicator shows the current workflow position, with separate Rejected and Cancelled outcomes. Only stored submission and appointment timestamps are displayed.
+
+On `/requests`, **Të gjitha** includes all seven statuses owned by the signed-in customer. **Në pritje** selects only Pending. **Të përfunduara**, **Të refuzuara** and **Të anuluara** select Completed, Rejected and Cancelled respectively. Accepted, Scheduled and InProgress remain visible under **Të gjitha**.
+
+On desktop, customer request cards and both roles' notification histories scroll within the available safe viewport height. Navigation, page titles, actions and filters stay outside the scrolling area. Changing a filter resets the list. Notification polling keeps the same scroll container. Narrow or short screens use normal page scrolling.
 
 ## Notifications and synchronization
 
@@ -132,7 +138,7 @@ Work on one phase at a time. Before implementation, explain the proposed changes
 
 ## Phase 5 implementation status
 
-The admin request and team pages use the existing server session, Server Components, and parameterized Neon queries. Phase 5 requires no additional migration beyond the profile migration above.
+The admin request and team pages use the existing server session, Server Components, and parameterized Neon queries.
 
 - **5.1** — The administrator dashboard counts all seven statuses across customers and links to the five newest requests. `/admin/requests` supports status and category filters. `/admin/requests/[id]` displays the customer, request, and appointment details and uses the protected image route.
 - **5.2** — Administrators can accept or reject pending requests. Rejections require a reason.
@@ -145,59 +151,82 @@ The admin API accepts form data for writes. Use `GET /api/admin/requests` with o
 | --- | --- |
 | `accept`, `start` | None |
 | `reject` | `reason` |
-| `schedule` | `teamId`, `scheduledAt` in `YYYY-MM-DDTHH:mm` format |
-| `reschedule` | Both scheduling fields and the current `version` from request details |
+| `schedule` | `scheduledAt` in `YYYY-MM-DDTHH:mm` format |
+| `reschedule` | Scheduled date and time plus the current `version` from request details |
+| `assign` | `teamId` and current `version` without a status change |
 | `complete` | `note` |
+
+Scheduling and rescheduling accept an optional `teamId`. Omission keeps the team and an empty string clears it. Team-only edits reject stale or unchanged selections.
 
 Use `GET` and `POST` on `/api/admin/teams`, and `PATCH` and `DELETE` on `/api/admin/teams/[id]`. Creation and renaming require `name`.
 
 Each successful request change inserts a persistent customer notification in the same SQL statement. Stale or unchanged schedule edits return 409.
 
+Dashboard cards with zero requests are disabled. Each enabled card fetches `GET /api/admin/requests?status=<status>&preview=1` with a fresh administrator check and private, no-store response. A single SQL query counts matching rows and returns at most ten newest summaries, ordered by submission date and ID descending. No image bytes are selected. An empty result displays a message, one match opens its details, and multiple matches open a native dialog with a scrollable list. The footer opens the full filtered administrator listing. No schema change is needed.
+
 Isolated PostgreSQL checks with simulated sessions covered the request queries, role checks, transitions, team constraints, and notification rollback. The project owner also reported successful manual customer and administrator lifecycle testing.
 
 ## Phase 6 implementation status
 
-The shared workspace bell displays the unread count and five recent notifications. The `/notifications` page filters the full history by all or unread. Both use the authenticated recipient's feed and link to the appropriate customer or administrator details page.
+One shared notification provider per signed-in, onboarded account supplies the website or administrator layout. The bell displays the unread count and five recent notifications. The `/notifications` page filters the full history by all or unread. Both use the authenticated recipient's feed and link to the appropriate customer or administrator details page.
 
 - `GET /api/notifications` returns private, newest-first history and the unread count. A poll with a matching `X-Notification-Version` skips unchanged history. The optional `X-Sync-Requests: 1` header requests a change indicator for accessible service requests.
 - `PATCH /api/notifications/[id]` records the first read time. The notification link includes its ID in the `notification` query parameter. Only after the authorized details view mounts does it send the receipt with the associated `requestId`. Opening the bell or history leaves notifications unread.
-- The workspace checks immediately and about every five seconds, with one poll at a time. The first successful fetch establishes a silent baseline. Later unread IDs generate temporary toasts once per mounted workspace, including missed events after reconnecting.
+- The shared workspace provider checks immediately and five seconds after each completed poll while visible and online. Hiding the app or losing connectivity cancels the current poll and clears its timer. Returning to a visible, online state refreshes the same feed immediately. Read receipts can also request a refresh. The first successful fetch establishes a silent baseline. Later unread IDs generate temporary toasts once per mounted workspace, including missed events after reconnecting.
 - Dashboard, list, and details pages refresh their Server Components when request data changes. Editing a request defers automatic refresh. The active URL and filters stay in place. Session changes clear the feed.
 
 The existing notifications table, indexes, and atomic event writes are reused. No new migration is required. Isolated PostgreSQL tests covered recipient isolation, counts, receipts, workflow events, and retries. React DOM checks used simulated networking, timers, and navigation. Live OAuth, cross-browser synchronization, and mobile layout verification remain manual checks.
 
 ## Phase 7 implementation status
 
-The root layout links the Albanian manifest and Apple touch icon. The install option uses the browser's install prompt when available and gives Safari instructions on iOS. Service Worker registration at `/sw.js` runs only in a secure production context. A manifest without a new worker or Cache Storage entries is expected under `next dev`.
+The root layout links the Albanian manifest and Apple touch icon. The website header shows **Instalo aplikacionin** beside the logo when a browser install prompt is available or iOS instructions can be shown. The action hides on installation or in standalone mode. Service Worker registration at `/sw.js` runs only in a secure production context. A manifest without a new worker or Cache Storage entries is expected under `next dev`.
 
 The worker installs only the public offline document and four PNG icons under `/pwa/v1/`. It fetches them without credentials and checks their content types and cache policies. Supported document navigations use the network first and fall back to the Albanian retry page on network failure. The worker never stores visited pages, API responses, request photos, OAuth traffic, or submissions. An offline banner and form error messages explain when changes cannot be confirmed.
 
 ## Phase 8 deployment and mobile testing
 
-The customer and administrator pages are implemented. Customers can edit their contact profile. Administrators see a read-only profile with their display name, role and verified email when available. The owner reported successful manual testing of both modules, the request lifecycle, teams, notifications and synchronization before deployment.
+The existing deployment predates the local website restructuring. Customers can edit their contact profile. Administrators see a read-only profile with their display name, role and verified email when available. The owner reported successful manual testing of both modules, the request lifecycle, teams, notifications and synchronization before deployment.
 
 Use the existing Vercel project for `https://fixhome-jade.vercel.app`. Keep all seven settings server-side. Set `NEXTAUTH_URL` to the production origin and configure `NEXTAUTH_SECRET`, `DATABASE_URL`, `GITHUB_ID`, `GITHUB_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for Production.
 
 - GitHub callback — `https://fixhome-jade.vercel.app/api/auth/callback/github`
 - Google redirect URI — `https://fixhome-jade.vercel.app/api/auth/callback/google`
 
-The read-only check of the locally configured Neon database found the five tables, seven categories, migration 001 columns and constraints, and no missing GitHub backfills. No migration is pending there. Confirm Vercel targets the intended database before release. Do not rerun the schema or migration on an initialized database.
+A read-only check of the locally configured Neon database found the profile migration columns but no `service_request_photos` table and the old team-required scheduling constraint. PostgreSQL returned `42P01` when planning the request insert, even with no photos. Confirm the intended Neon branch and database before release. If still missing, run the complete `migrations/002_request_photos_optional_teams.sql` once in the Neon SQL Editor. Do not rerun the schema or previously applied migrations. The API logs a migration diagnostic and returns 503 if the photo table is missing. It never silently drops uploads.
 
 ### Local release checks
 
 TypeScript, ESLint and the production build passed. With the production origin supplied to the local server, NextAuth generated both callback URLs above. Anonymous request, image, admin team, admin request and notification API reads returned 401 with private, no-store headers. In a fresh local Chrome context, the production worker activated, cached only the five shell files and served the offline page for a disconnected dashboard navigation.
 
+The administrator list uses aligned columns for request information, status and details. On phones the information spans the row above the badge and details link.
+
+Local checks of the six-service layout covered phone, tablet and desktop widths, administrator row alignment, simulated install prompts and standalone mode. Isolated API tests confirmed that new Other submissions are rejected and historical Other requests remain available.
+
 ### Pending production checks
+
+For the website restructuring, local Chrome testing used a production build, synthetic sessions and an in-memory PostgreSQL database with reordered service categories. Checks covered mobile navigation, category preselection, Google sign-in initiation, profile completion with a selected service, customer filters and progress, role redirects, ownership and administrator page access. No external provider login was completed.
+
+Separate local HTTP checks covered profile edits, request creation with and without a JPEG, duplicate retries, photo access, cancellation, administrator acceptance, notification events, read receipts and invalid return destinations. Use `localhost` consistently for local testing. Numeric loopback origins can fail the existing same-origin check when Next.js normalizes the request host.
+
+On the target devices, repeat the complete Google and GitHub flows, verify the three links after confirmed submission and check that navigating between the homepage and account pages keeps one notification feed. Confirm offline recovery and installation with the restructured homepage.
 
 - Sign in with both providers, complete onboarding, verify role redirects and account isolation, and sign out.
 - Test private requests and photos with separate accounts. Repeat cancellation, rejection, scheduling, reassignment, completion and team deletion checks.
 - Verify notification persistence, read receipts, polling and reconnect behavior across sessions.
 - On mobile and desktop, check layout, installation, worker activation, the five public cache entries, offline navigation, unsuccessful offline submissions and recovery.
 
-The owner deployed FixHome to Vercel and began testing the installed iPhone app. The first tests exposed oversized camera uploads and a status bar overlap. The mobile fixes are local and await publication.
+The owner deployed FixHome to Vercel and began testing the installed iPhone app. The first tests exposed oversized camera uploads and a status bar overlap. The mobile fixes are retained in the restructured website.
 
 The document uses `viewport-fit=cover`. Body padding handles the four safe-area insets once for normal page content. Full-height pages subtract the vertical insets. Fixed notifications and sticky controls use viewport-relative offsets.
 
-Local Chrome tests used generated files and a mocked upload endpoint. Large JPEG and PNG inputs produced JPEGs below 2 MiB. Small WebP, EXIF rotation, corrupt JPEG, unsupported GIF, unreadable HEIC, oversized input, removal and submission without a photo were checked. Simulated oversized encoder output exercised quality and dimension retries. The largest measured multipart body was 1,576,427 bytes.
+Earlier single-photo Chrome tests used generated files and a mocked upload endpoint. Large JPEG and PNG inputs produced JPEGs below 2 MiB. Small WebP, EXIF rotation, corrupt JPEG, unsupported GIF, unreadable HEIC, oversized input, removal and submission without a photo were checked. Simulated oversized encoder output exercised quality and dimension retries. The largest measured multipart body was 1,576,427 bytes.
 
 After publishing, retest a real iPhone camera photo and a HEIC library photo, preview orientation, request creation and the administrator notification. Check the installed app in portrait and landscape, especially the header, notification panel, offline banner and home indicator. Confirm that zero-inset Android and desktop layouts remain unchanged.
+
+### Request form and team assignment validation
+
+An isolated production build reproduced the missing-table failure with an empty title and an 86,043-byte three-photo form. After applying 002 to the isolated database, empty titles with zero, one, two and three photos all produced the selected category label and the expected number of photos.
+
+Local production-mode tests used synthetic sessions and isolated PGlite data. Tests covered migration 002 and byte-for-byte legacy photo retrieval, missing and blank titles, 0–3 photos, rejection of four photos, size and format errors, owner/admin access, duplicate retries and rollback of request and notification creation on a forced photo insert failure. Both assigned and unassigned requests reached completion. Missing appointment times, stale assignments and changes outside permitted states were rejected.
+
+Chrome at phone width used a generated 7.6 MB rotated JPEG repeatedly through the gallery and capture inputs. Previews, removal and replacement, upload, enlargement in both roles and administrator assignment and scheduling passed. Real camera capture, native HEIC decoding and production Neon/Vercel behavior still need device and deployment testing.

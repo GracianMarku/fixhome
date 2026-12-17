@@ -12,8 +12,14 @@ export async function GET(request: Request) {
     return apiError(400, "Filtrat nuk janë të vlefshëm.");
   }
 
+  const preview = params.has("preview");
+  if (preview && (!filters.status || params.get("preview") !== "1" || params.getAll("preview").length !== 1)) {
+    return apiError(400, "Zgjidhni një gjendje të vlefshme.");
+  }
+
   try {
-    return Response.json({ requests: await listAdminRequests(filters) }, { headers: privateHeaders });
+    const requests = await listAdminRequests(filters, preview ? "preview" : undefined);
+    return Response.json({ requests }, { headers: privateHeaders });
   } catch {
     return apiError(500, "Kërkesat nuk u ngarkuan.");
   }

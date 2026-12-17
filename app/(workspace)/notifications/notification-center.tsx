@@ -90,6 +90,12 @@ function NotificationList({ recent = false, unreadOnly = false, close }: {
   );
 }
 
+// Reuse the bell's polling state in the customer account menu.
+export function UnreadCount() {
+  const { unread } = useContext(NotificationContext)!;
+  return <span className="rounded-full bg-teal-50 px-2 py-1 text-xs text-teal-900">{unread}</span>;
+}
+
 // Opening the panel never changes read state.
 export function NotificationBell() {
   const { unread, failed } = useContext(NotificationContext)!;
@@ -149,7 +155,7 @@ export function NotificationHistory() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const { unread } = useContext(NotificationContext)!;
   return (
-    <section className="max-w-3xl">
+    <section className="list-page max-w-3xl">
       <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Njoftimet</h1>
       <div className="my-5 flex flex-wrap gap-2">
         {["Të gjitha", `Të palexuara (${unread})`].map((label, index) => (
@@ -159,7 +165,7 @@ export function NotificationHistory() {
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <div key={unreadOnly ? "unread" : "all"} className="list-scroll overflow-hidden rounded-2xl border border-stone-200 bg-white">
         <NotificationList unreadOnly={unreadOnly} />
       </div>
     </section>

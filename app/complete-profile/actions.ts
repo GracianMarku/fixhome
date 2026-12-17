@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { requestDestination } from "@/lib/customer-requests";
 import { readCustomerProfile } from "@/lib/customer-input";
 import { getSql } from "@/lib/db";
 
 // Complete the signed-in customer's profile using only the editable fields.
 export async function completeProfile(_previousError: string | null, formData: FormData): Promise<string | null> {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  if (user.role !== "Customer" || user.profileComplete) redirect("/dashboard");
+  const destination = requestDestination(formData.get("next"));
+  if (!user) redirect(destination === "/" ? "/login" : destination);
+  if (user.role === "Admin") redirect("/dashboard");
+  if (user.profileComplete) redirect(destination);
 
   const profile = readCustomerProfile(formData);
   if ("error" in profile) return profile.error;
@@ -29,6 +32,6 @@ export async function completeProfile(_previousError: string | null, formData: F
     return "Të dhënat nuk u ruajtën. Provoni përsëri.";
   }
 
-  revalidatePath("/dashboard");
-  redirect("/dashboard");
+  revalidatePath("/", "layout");
+  redirect(destination);
 }

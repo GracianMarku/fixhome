@@ -1,16 +1,27 @@
 "use client";
 
 import { signIn, signOut } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuthProvider } from "@/types/next-auth";
 
-type AuthButtonProps = { action: "sign-in"; provider: AuthProvider } | { action: "sign-out" };
+type AuthButtonProps = { action: "sign-in"; provider: AuthProvider; requestUrl?: string } | { action: "sign-out" };
 
 // Start the OAuth flow or clear the session from the browser.
 export function AuthButton(props: AuthButtonProps) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const provider = props.action === "sign-in" ? props.provider : null;
+  const requestUrl = props.action === "sign-in" ? props.requestUrl : undefined;
+  const button = useRef<HTMLButtonElement>(null);
+  const started = useRef(false);
+
+  // A direct service selection starts Google once, with a manual retry if it fails.
+  useEffect(() => {
+    if (requestUrl && !started.current) {
+      started.current = true;
+      button.current?.click();
+    }
+  }, [requestUrl]);
   const providerLabel = provider === "google" ? "Google" : "GitHub";
   const label = provider ? `Kyçu me ${providerLabel}` : "Dil";
   const pendingLabel = provider ? `Po hapet ${providerLabel}…` : "Po dilni…";
@@ -26,7 +37,7 @@ export function AuthButton(props: AuthButtonProps) {
 
     try {
       if (provider) {
-        await signIn(provider, { callbackUrl: "/dashboard" });
+        await signIn(provider, { callbackUrl: requestUrl ?? "/" });
       } else {
         await signOut({ callbackUrl: "/login" });
       }
@@ -39,6 +50,7 @@ export function AuthButton(props: AuthButtonProps) {
   return (
     <div className="space-y-3">
       <button
+        ref={button}
         type="button"
         onClick={handleClick}
         disabled={pending}

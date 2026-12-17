@@ -59,17 +59,33 @@ export function useNotifications(identity: string, initialVersion: string) {
     let version = "";
     const seen = new Set<number>();
 
-    // Keep the feed and the seen IDs, but release offline work immediately.
+    function canPoll() {
+      return !stopped && navigator.onLine && !document.hidden;
+    }
+
+    // Keep the feed and seen IDs while the app is hidden or offline.
     function pause() {
       queued = false;
       window.clearTimeout(timer);
       active?.abort();
     }
 
+    // Coalesce simultaneous visibility and connection events into one refresh.
+    function resume() {
+      if (!canPoll()) return pause();
+      if (active) {
+        if (active.signal.aborted) queued = true;
+        return;
+      }
+      window.clearTimeout(timer);
+      timer = window.setTimeout(poll, 0);
+    }
+
     function stop() {
       stopped = true;
       pause();
-      window.removeEventListener("online", poll);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
       window.removeEventListener("offline", pause);
     }
 
@@ -83,7 +99,7 @@ export function useNotifications(identity: string, initialVersion: string) {
 
     // Serialize reconnects and read receipts with normal polling.
     async function poll() {
-      if (stopped || !navigator.onLine) return;
+      if (!canPoll()) return;
       if (active) {
         queued = true;
         return;
@@ -121,19 +137,20 @@ export function useNotifications(identity: string, initialVersion: string) {
         setFailed(false);
         if (path === window.location.pathname) syncRequests(data.requestVersion);
       } catch {
-        if (!stopped && navigator.onLine) setFailed(true);
+        if (canPoll() && !queued) setFailed(true);
       } finally {
         window.clearTimeout(timeout);
         active = null;
-        if (!stopped && navigator.onLine) timer = window.setTimeout(poll, queued ? 0 : 5000);
+        if (canPoll()) timer = window.setTimeout(poll, queued ? 0 : 5000);
         queued = false;
       }
     }
 
     wake.current = poll;
-    window.addEventListener("online", poll);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
     window.addEventListener("offline", pause);
-    void poll();
+    resume();
     return stop;
   }, [identity]);
 

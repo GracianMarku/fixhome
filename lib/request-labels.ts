@@ -10,7 +10,7 @@ export const statusLabels = {
 
 export type RequestStatus = keyof typeof statusLabels;
 
-const categoryLabels: Readonly<Record<string, string>> = {
+export const categoryLabels: Readonly<Record<string, string>> = {
   Electrical: "Elektrikë",
   Plumbing: "Hidraulikë",
   Sanitary: "Sanitari",
@@ -29,3 +29,5 @@ export function categoryLabel(name: string) {
 export function requestDate(date: Date) {
   return new Intl.DateTimeFormat("sq", { dateStyle: "medium", timeZone: "Europe/Belgrade" }).format(date);
 }
+
+export const appointmentFormat = new Intl.DateTimeFormat("sq", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Belgrade" });

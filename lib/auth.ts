@@ -4,8 +4,10 @@ import { getServerSession, type NextAuthOptions } from "next-auth";
 import { decode } from "next-auth/jwt";
 import GitHubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
+import { cache } from "react";
 import { io } from "next/cache";
 import { getSql } from "@/lib/db";
+import { requestDestination } from "@/lib/customer-requests";
 import type { SessionUser, UserRole } from "@/types/next-auth";
 
 const sessionLifetime = 2 * 60 * 60;
@@ -40,6 +42,13 @@ export const authOptions: NextAuthOptions = {
     },
   },
   callbacks: {
+    // NextAuth may pass the original relative path or its absolute cookie value.
+    redirect({ url, baseUrl }) {
+      const path = url.startsWith(baseUrl + "/") ? url.slice(baseUrl.length) : url;
+      if (path === "/login" || path === "/dashboard") return baseUrl + path;
+      return baseUrl + requestDestination(path);
+    },
+
     // Accept only supported OAuth accounts and require Google's verified email claim.
     signIn({ account, profile }) {
       if (!account?.providerAccountId?.trim()) return false;
@@ -102,12 +111,12 @@ export const authOptions: NextAuthOptions = {
 };
 
 // Resolve the signed-in user's current profile from the server session.
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   // NextAuth can generate a CSRF token, which must happen at request time.
   await io();
   const session = await getServerSession(authOptions);
   return session?.user ?? null;
-}
+});
 
 // Return a decision that pages and API handlers can use to enforce access.
 export async function authorize(requiredRole?: UserRole) {

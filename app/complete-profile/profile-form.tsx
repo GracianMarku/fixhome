@@ -19,7 +19,7 @@ async function saveProfile(previous: string | null, data: FormData) {
 }
 
 // Preserve the customer's entries when server validation asks for a correction.
-export function ProfileForm({ email }: { email: string | null }) {
+export function ProfileForm({ email, destination }: { email: string | null; destination: string }) {
   const [error, action, pending] = useActionState(saveProfile, null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -27,6 +27,7 @@ export function ProfileForm({ email }: { email: string | null }) {
 
   return (
     <form action={action} noValidate className="mt-6 space-y-4">
+      <input type="hidden" name="next" value={destination} />
       {email && (
         <label className="block text-sm font-medium">
           Emaili i verifikuar nga Google

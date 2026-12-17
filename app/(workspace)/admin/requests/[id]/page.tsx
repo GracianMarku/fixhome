@@ -15,7 +15,7 @@ export default async function AdminRequestPage({ params }: PageProps<"/admin/req
   const request = await getAdminRequest(id);
   if (!request) notFound();
 
-  const teams = request.status === "Accepted" || request.status === "Scheduled" ? await listTeams() : [];
+  const teams = ["Accepted", "Scheduled", "InProgress"].includes(request.status) ? await listTeams() : [];
   return (
     <RequestView request={request} customer={request}>
       <RequestActions

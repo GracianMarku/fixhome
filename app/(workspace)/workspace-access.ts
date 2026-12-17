@@ -13,7 +13,7 @@ export async function requireWorkspaceUser(role?: UserRole) {
 
   if (result.status === 401) redirect("/login");
   if (result.status === 428) redirect("/complete-profile");
-  if (result.status === 403) redirect("/dashboard");
+  if (result.status === 403) redirect(role === "Admin" ? "/" : "/dashboard");
 
   return result.user;
 }
