@@ -6,6 +6,7 @@ import GitHubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
 import { cache } from "react";
 import { io } from "next/cache";
+import { customerCredentials } from "@/lib/credentials";
 import { getSql } from "@/lib/db";
 import { requestDestination } from "@/lib/customer-requests";
 import type { SessionUser, UserRole } from "@/types/next-auth";
@@ -14,6 +15,7 @@ const sessionLifetime = 2 * 60 * 60;
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    customerCredentials,
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID ?? "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
@@ -49,9 +51,10 @@ export const authOptions: NextAuthOptions = {
       return baseUrl + requestDestination(path);
     },
 
-    // Accept only supported OAuth accounts and require Google's verified email claim.
+    // Accept verified credential identities or supported OAuth accounts and require Google's verified email claim.
     signIn({ account, profile }) {
       if (!account?.providerAccountId?.trim()) return false;
+      if (account.provider === "credentials") return account.type === "credentials";
       if (account.provider === "github") return true;
 
       return account.provider === "google" && !!profile && "email_verified" in profile
@@ -60,7 +63,11 @@ export const authOptions: NextAuthOptions = {
 
     // Provision by provider identity and preserve the existing profile and role on repeat sign-in.
     async jwt({ token, account, user }) {
-      if (!account || (account.provider !== "github" && account.provider !== "google")) return token;
+      if (!account) return token;
+      if (account.provider === "credentials") {
+        return { provider: "credentials", providerAccountId: account.providerAccountId, expiresAt: Date.now() + sessionLifetime * 1000 };
+      }
+      if (account.provider !== "github" && account.provider !== "google") return token;
 
       const { provider, providerAccountId } = account;
       const displayName = user.name?.trim() || null;
@@ -102,6 +109,7 @@ export const authOptions: NextAuthOptions = {
                (first_name IS NOT NULL AND last_name IS NOT NULL AND phone_number IS NOT NULL) AS "profileComplete"
         FROM profiles
         WHERE auth_provider = ${provider}
+          AND (auth_provider <> 'credentials' OR role = 'Customer')
           AND (provider_account_id = ${accountId} OR github_user_id = ${provider === "github" ? accountId : null})
       `) as SessionUser[];
 

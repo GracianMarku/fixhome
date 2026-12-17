@@ -20,7 +20,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
-    provider?: AuthProvider;
+    provider?: AuthProvider | "credentials";
     providerAccountId?: string;
     githubUserId?: string;
     expiresAt?: number;

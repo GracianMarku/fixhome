@@ -55,9 +55,14 @@ export default async function ProfilePage() {
             <input name="lastName" autoComplete="family-name" defaultValue={profile.lastName} maxLength={80} required className={inputClass} />
           </label>
           <label className="block text-sm font-medium">
-            Numri i telefonit
+            {profile.loginPhone ? "Numri i kontaktit" : "Numri i telefonit"}
             <input name="phoneNumber" type="tel" autoComplete="tel" defaultValue={profile.phoneNumber} required className={inputClass} />
           </label>
+          {profile.loginPhone && (
+            <p className="text-sm text-stone-600">
+              Numri për kyçje është {profile.loginPhone}. Ndryshimi i kontaktit nuk e ndryshon numrin për kyçje.
+            </p>
+          )}
         </CustomerForm>
       </div>
     </section>

@@ -9,7 +9,7 @@ export type RequestDetails = RequestSummary & {
   description: string; address: string; phoneNumber: string; hasImage: boolean; photoCount: number;
   scheduledAt: Date | null; rejectionReason: string | null; completionNote: string | null; team: string | null;
 };
-type Profile = { firstName: string; lastName: string; phoneNumber: string };
+type Profile = { loginPhone: string | null; firstName: string; lastName: string; phoneNumber: string };
 
 // Parse positive identifiers within PostgreSQL's integer range.
 export function parseId(value: unknown) {
@@ -56,7 +56,7 @@ export async function getAvailableCategories() {
 // Read only the editable profile fields for the signed-in customer.
 export async function getCustomerProfile(customerId: number) {
   const [profile] = (await getSql()`
-    SELECT first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber"
+    SELECT login_phone AS "loginPhone", first_name AS "firstName", last_name AS "lastName", phone_number AS "phoneNumber"
     FROM profiles WHERE id = ${customerId} AND role = 'Customer'
   `) as Profile[];
   return profile;

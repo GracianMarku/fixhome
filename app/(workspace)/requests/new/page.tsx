@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
-import { AuthButton } from "@/app/auth-button";
 import { authorize } from "@/lib/auth";
 import { getAvailableCategories, getCustomerProfile, parseId } from "@/lib/customer-requests";
 import { categoryLabel } from "@/lib/request-labels";
@@ -18,14 +17,7 @@ export default async function NewRequestPage({ searchParams }: PageProps<"/reque
   const selected = categories.find(item => item.id === parseId(category));
   if (category !== undefined && !selected) redirect("/requests/new");
   const requestUrl = selected ? `/requests/new?category=${selected.id}` : "/requests/new";
-  if (access.status === 401) {
-    return (
-      <section className="max-w-md">
-        <h1 className="mb-5 text-2xl font-semibold">Kyçuni për të kërkuar shërbim</h1>
-        <AuthButton action="sign-in" provider="google" requestUrl={requestUrl} />
-      </section>
-    );
-  }
+  if (access.status === 401) redirect(`/login?next=${encodeURIComponent(requestUrl)}`);
   if (access.status === 428) redirect(`/complete-profile?next=${encodeURIComponent(requestUrl)}`);
   const profile = await getCustomerProfile(access.user.id);
 

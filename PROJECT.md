@@ -9,7 +9,7 @@ All user-facing content must be in Albanian, including navigation, status and ro
 - Next.js App Router with the existing root-level `app/` directory, API Route Handlers, Server Components, and Client Components
 - React, React Hooks, TypeScript, and Tailwind CSS
 - Neon PostgreSQL and direct, parameterized SQL queries through `@neondatabase/serverless`
-- NextAuth with Google OAuth as the primary sign-in option for customers and GitHub OAuth for existing accounts, including administrators.
+- NextAuth with customer phone/password credentials, Google OAuth and GitHub OAuth, including existing GitHub administrators.
 - Polling for automatic synchronization
 - An installable Progressive Web App (PWA) with a Service Worker for basic offline functionality
 - Vercel for deployment and Git and GitHub for version control
@@ -22,9 +22,19 @@ A customer signs in and submits a maintenance request with a service category, p
 
 An administrator signs in, reviews all requests, accepts or rejects pending requests, records rejection reasons, assigns teams, schedules repairs, advances requests through their lifecycle, and records completion notes. Administrators also manage teams and receive notifications about new requests. Maintenance teams have no separate user accounts. Administrators manage their work.
 
-Associate signed-in users with their database profiles using the verified OAuth provider and its stable account ID. Google sign-in requires a verified email. Matching email addresses never link accounts across providers. Give newly authenticated users the Customer role by default and retain existing roles on repeat sign-in. Assign the Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
+Associate OAuth users with their database profiles using the verified OAuth provider and its stable account ID. Google sign-in requires a verified email. Matching email addresses never link accounts across providers. Give newly authenticated users the Customer role by default and retain existing roles on repeat sign-in. Only OAuth profiles can be assigned the Admin role manually in the database. The server controls role assignment and must prevent users from granting themselves Admin access.
 
 After sign-in, customers with incomplete profiles must provide a first name, last name, and phone number at `/complete-profile` before using the customer management area. Show the verified Google email as read-only for Google accounts. Validate the editable fields on the server and update only the signed-in customer's profile. Return customers to their selected request form or to the homepage after onboarding. Administrators can access their dashboard without customer onboarding. This requirement does not change the fields or business rules for submitting service requests.
+
+### Customer phone sign-in
+
+At `/register`, enter first name, last name, phone number and the password twice. Registration and login both use NextAuth CredentialsProvider, CSRF validation and the existing two-hour JWT session. Registration creates a complete Customer profile with a random stable provider ID and signs the customer in. The database enforces the role and unique login number. Existing OAuth accounts cannot be claimed through a matching phone number. They remain separate even when they share a contact number.
+
+The server removes phone formatting and treats international + and 00 prefixes equivalently. It does not infer a country code. The sign-in number stays fixed when a customer changes their contact phone. Passwords require at least eight characters and at most 72 UTF-8 bytes. Only salted bcrypt hashes (bcryptjs, cost 12) are persisted. Never log authentication bodies.
+
+Login and registration have independent 15-minute PostgreSQL counters, allowing eight attempts per normalized number and 30 per Vercel client IP, including successes. Local instances without the Vercel header share an address bucket. Keys use HMAC with NEXTAUTH_SECRET. Expired entries are reclaimed during subsequent attempts. No separate rate-limit service or new environment variable is required.
+
+Phone ownership is unverified. There is no SMS verification, OTP, password recovery or credential email verification. Google still requires a verified email. A phone number alone cannot establish ownership of another profile.
 
 ## Service categories
 
@@ -65,11 +75,13 @@ Administrators may reschedule a `Scheduled` visit. They can assign, change or cl
 
 ## Database and request images
 
-Use six main tables including `profiles`, `categories`, `service_requests`, `service_request_photos`, `teams`, and `notifications`. Use PostgreSQL primary keys, foreign keys, constraints, and transactions where appropriate.
+Use seven tables including `profiles`, `categories`, `service_requests`, `service_request_photos`, `teams`, `notifications` and `auth_attempts`. Use PostgreSQL primary keys, foreign keys, constraints, and transactions where appropriate.
 
 Apply `migrations/001_profile_authentication.sql` once to an existing database, or after `schema.sql` when setting up a fresh database. It preserves existing profile IDs, roles, and relationships, backfills GitHub identities, and adds the provider account ID, first name, last name, verified Google email, and phone number.
 
 Apply `migrations/002_request_photos_optional_teams.sql` once after 001 and before running this version. It creates ordered photo slots 1–3 with a cascading foreign key, copies old photos to slot 1 and retains the original columns for compatibility. Allow storage for a second copy of existing photos. The revised scheduling constraint still requires an appointment for scheduled, in-progress and completed requests.
+
+Run `migrations/003_customer_credentials.sql` once after 002 before starting this version. It adds nullable login and password hash columns, extends the provider check and creates the shared attempt counters. It does not backfill credentials or modify existing OAuth, request, notification or photo data.
 
 Customers can select a gallery batch or take individual photos, preview the count and remove each photo. The unnamed inputs never submit originals. The browser processes one file at a time up to 25 MiB per original. JPEG, PNG and WebP are supported, with HEIC/HEIF only where native decoding succeeds. Canvas respects orientation and proportions, avoids upscaling, flattens transparency on white and starts at 1920 pixels maximum and JPEG quality 0.85. Quality and dimensions decrease until each file fits 1 MiB. Processing and unresolved errors block submission.
 
@@ -77,11 +89,11 @@ The API checks the file count, signatures, content types, 2 MiB per file and 3 M
 
 ## Website and administration layouts
 
-The single App Router root layout keeps the manifest, installation prompt, safe areas and connection banner in place. The URL-neutral `app/(workspace)` group includes the homepage and account routes. Its server layout reads the current session and renders either the public/customer website or the administrator workspace. Page and API guards independently enforce authorization. The login and onboarding routes remain separate.
+The single App Router root layout keeps the manifest, installation prompt, safe areas and connection banner in place. The URL-neutral `app/(workspace)` group includes the homepage and account routes. Its server layout reads the current session and renders either the public/customer website or the administrator workspace. Page and API guards independently enforce authorization. The login, registration and onboarding routes remain separate.
 
 - **Website** — Visitors and customers share the FixHome header, homepage, footer and responsive menu. Ballina, Shërbimet, Rreth nesh and Kontakti lead to the homepage sections. The website retains the company contacts, three-step process and installation option. Signed-in customers have an account menu, notification bell and sign-out control.
 - **Administration** — Administrators use the existing dashboard, management navigation, statistics, request tools and team management. Customer visits to the old dashboard return to the website. Shared profile and notification URLs stay inside the correct role's layout.
-- **Session and navigation** — Both providers remain available at `/login`. Ordinary sign-in returns customers to the homepage and administrators to `/dashboard`. Incomplete customers must complete their profile first. Only fixed internal destinations and a numeric request category are accepted for redirects.
+- **Session and navigation** — Phone login and both OAuth providers are available at `/login`. Ordinary sign-in returns customers to the homepage and administrators to `/dashboard`. Incomplete customers must complete their profile first. Only fixed internal destinations and a numeric request category are accepted for redirects.
 
 | URL | Behavior |
 | --- | --- |
@@ -94,7 +106,7 @@ The single App Router root layout keeps the manifest, installation prompt, safe 
 | `/dashboard` | Administrator statistics and shortcuts |
 | `/admin/requests`, `/admin/requests/[id]`, `/admin/teams` | Administrator-only management |
 
-The hero contains the headline, introduction and photograph. Customers start requests from the service cards, arranged in one column on phones, two on tablets and three on desktop. Service links use database IDs and the server checks availability before selection. Anonymous request visits start Google sign-in with the validated request URL. Incomplete customers carry this destination through `/complete-profile`. The server action rebuilds the allowed destination and the request page checks the category again. Invalid selections fall back to the general form. The API checks service availability during the insert.
+The hero contains the headline, introduction and photograph. Customers start requests from the service cards, arranged in one column on phones, two on tablets and three on desktop. Service links use database IDs and the server checks availability before selection. Anonymous request visits open `/login` with the validated request URL. Phone login, registration and either OAuth provider preserve the selected service. Incomplete customers carry this destination through `/complete-profile`. The server action rebuilds the allowed destination and the request page checks the category again. Invalid selections fall back to the general form. The API checks service availability during the insert.
 
 The form prefills the profile phone number and saves the number entered for that request. A confirmed creation shows links to the request, the list and the homepage. The progress indicator shows the current workflow position, with separate Rejected and Cancelled outcomes. Only stored submission and appointment timestamps are displayed.
 
@@ -192,9 +204,11 @@ Use the existing Vercel project for `https://fixhome-jade.vercel.app`. Keep all 
 - GitHub callback — `https://fixhome-jade.vercel.app/api/auth/callback/github`
 - Google redirect URI — `https://fixhome-jade.vercel.app/api/auth/callback/google`
 
-A read-only check of the locally configured Neon database found the profile migration columns but no `service_request_photos` table and the old team-required scheduling constraint. PostgreSQL returned `42P01` when planning the request insert, even with no photos. Confirm the intended Neon branch and database before release. If still missing, run the complete `migrations/002_request_photos_optional_teams.sql` once in the Neon SQL Editor. Do not rerun the schema or previously applied migrations. The API logs a migration diagnostic and returns 503 if the photo table is missing. It never silently drops uploads.
+The latest read-only check of the locally configured database found the profile identity column and photo table. Migration 003 was pending. Check the intended Neon branch and database before release. Apply only missing migrations in order. Never rerun the schema on an existing database.
 
 ### Local release checks
+
+Phone authentication was tested against a production build and an isolated database with migrations 001–003. Tests covered field validation, normalized duplicates, registration and automatic login, wrong passwords, sign-out, Customer-only authorization, isolation from matching OAuth contact numbers, and per-number limits for both actions. Chrome at phone and desktop widths checked the selected-service return and profile phone prefill. Google and GitHub sign-in initiation and synthetic provider callbacks were tested, including rejection of unverified Google email and retention of the GitHub administrator role. Real OAuth consent, deployed Vercel IP limits and installed iPhone PWA sign-in still need verification.
 
 TypeScript, ESLint and the production build passed. With the production origin supplied to the local server, NextAuth generated both callback URLs above. Anonymous request, image, admin team, admin request and notification API reads returned 401 with private, no-store headers. In a fresh local Chrome context, the production worker activated, cached only the five shell files and served the offline page for a disconnected dashboard navigation.
 
