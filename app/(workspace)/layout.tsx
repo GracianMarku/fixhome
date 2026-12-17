@@ -47,7 +47,7 @@ async function WorkspaceShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <aside className="border-b border-stone-200 bg-white px-3 py-2 sm:px-5 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
+        <aside className="border-b border-stone-200 bg-white px-3 py-2 sm:px-5 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:sticky lg:top-(--safe-top) lg:h-(--safe-height) lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-4 lg:py-6">
           <Link href="/dashboard" prefetch={false} className="mb-8 hidden rounded-lg px-3 text-2xl font-bold tracking-tight text-teal-900 lg:block">
             FixHome
           </Link>

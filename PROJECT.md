@@ -71,6 +71,10 @@ Apply `migrations/001_profile_authentication.sql` once to an existing database, 
 
 Store at most one optional image per request in PostgreSQL as `BYTEA` alongside its content type. Accept JPEG, PNG, and WebP files up to 2 MB and validate them on the server. Restrict image retrieval to authorized users and omit image bytes from request list responses. External image storage is outside the project scope.
 
+The new request form accepts a local photo up to 25 MiB. The browser decodes JPEG, PNG and WebP, and attempts HEIC/HEIF only through native decoding. If decoding fails, the customer can replace or remove the photo. The unnamed file picker keeps original bytes out of the submitted form.
+
+Canvas produces a JPEG with a maximum edge of 1920 pixels, preserving the decoded orientation and proportions without upscaling. Transparent areas use a white background. Encoding starts at quality 0.85 and retries with lower quality and smaller dimensions until the result is below 2 MiB. The preview uses that same JPEG. Submission is blocked during processing and while a photo error remains. The API still limits the full multipart request to 2 MiB plus 64 KiB, below the default Vercel Functions limit of 4.5 MB.
+
 ## Application pages
 
 The public homepage at `/` is available without authentication. Include a branded header, hero, services, three-step process, contact section, and footer. The header uses **Ballina**, **Shërbimet**, **Si funksionon?**, **Kontakti**, and **Kyçu**. Use the existing Tailwind setup and a responsive teal-and-white design. Clearly mark unpublished company contact details as placeholders.
@@ -168,7 +172,7 @@ The root layout links the Albanian manifest and Apple touch icon. The install op
 
 The worker installs only the public offline document and four PNG icons under `/pwa/v1/`. It fetches them without credentials and checks their content types and cache policies. Supported document navigations use the network first and fall back to the Albanian retry page on network failure. The worker never stores visited pages, API responses, request photos, OAuth traffic, or submissions. An offline banner and form error messages explain when changes cannot be confirmed.
 
-## Phase 8 deployment preparation
+## Phase 8 deployment and mobile testing
 
 The customer and administrator pages are implemented. Customers can edit their contact profile. Administrators see a read-only profile with their display name, role and verified email when available. The owner reported successful manual testing of both modules, the request lifecycle, teams, notifications and synchronization before deployment.
 
@@ -190,4 +194,10 @@ TypeScript, ESLint and the production build passed. With the production origin s
 - Verify notification persistence, read receipts, polling and reconnect behavior across sessions.
 - On mobile and desktop, check layout, installation, worker activation, the five public cache entries, offline navigation, unsuccessful offline submissions and recovery.
 
-Deployment and end-to-end verification on Vercel remain pending.
+The owner deployed FixHome to Vercel and began testing the installed iPhone app. The first tests exposed oversized camera uploads and a status bar overlap. The mobile fixes are local and await publication.
+
+The document uses `viewport-fit=cover`. Body padding handles the four safe-area insets once for normal page content. Full-height pages subtract the vertical insets. Fixed notifications and sticky controls use viewport-relative offsets.
+
+Local Chrome tests used generated files and a mocked upload endpoint. Large JPEG and PNG inputs produced JPEGs below 2 MiB. Small WebP, EXIF rotation, corrupt JPEG, unsupported GIF, unreadable HEIC, oversized input, removal and submission without a photo were checked. Simulated oversized encoder output exercised quality and dimension retries. The largest measured multipart body was 1,576,427 bytes.
+
+After publishing, retest a real iPhone camera photo and a HEIC library photo, preview orientation, request creation and the administrator notification. Check the installed app in portrait and landscape, especially the header, notification panel, offline banner and home indicator. Confirm that zero-inset Android and desktop layouts remain unchanged.

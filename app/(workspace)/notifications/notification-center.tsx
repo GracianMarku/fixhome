@@ -38,7 +38,7 @@ export function NotificationCenter({ identity, role, initialVersion, children }:
   return (
     <NotificationContext.Provider value={{ ...feed, role }}>
       {children}
-      <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-5 z-50 sm:left-auto sm:w-96">
+      <div role="status" aria-live="polite" className="fixed left-[calc(var(--safe-left)+1rem)] right-[calc(var(--safe-right)+1rem)] bottom-[calc(var(--safe-bottom)+1.25rem)] z-50 sm:left-auto sm:w-96">
         {current && (
           <div key={current.id} className="flex items-center gap-3 rounded-xl bg-teal-950 p-4 text-sm text-white shadow-lg">
             <p className="flex-1">#{current.requestId} · {current.message}</p>
@@ -131,7 +131,7 @@ export function NotificationBell() {
       </button>
       {open && (
         <section id="notification-panel" aria-label="Njoftimet e fundit"
-          className="fixed inset-x-3 top-16 z-40 max-h-[75dvh] overflow-auto rounded-2xl border border-stone-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-13 sm:w-96">
+          className="fixed inset-x-3 top-[calc(var(--safe-top)+4rem)] z-40 max-h-[min(75dvh,var(--safe-height)-4rem)] overflow-auto rounded-2xl border border-stone-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-13 sm:w-96">
           <h2 className="border-b border-stone-200 p-4 font-semibold">Njoftimet e fundit</h2>
           <NotificationList recent close={() => setOpen(false)} />
           <Link href="/notifications" prefetch={false} onClick={() => setOpen(false)}

@@ -24,7 +24,7 @@ export function ConnectionStatus() {
   const online = useSyncExternalStore(subscribeConnection, () => navigator.onLine, () => true);
   if (online) return null;
   return (
-    <div role="status" className="sticky top-0 z-50 bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-950">
+    <div role="status" className="sticky top-(--safe-top) z-50 bg-amber-100 px-4 py-3 text-center text-sm font-medium text-amber-950">
       Nuk keni lidhje me internetin. Veprimet nuk mund të ruhen.
     </div>
   );

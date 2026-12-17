@@ -38,12 +38,7 @@ export default async function NewRequestPage() {
           </label>
           <label className="block text-sm font-medium">
             Numri i telefonit
-            <input name="phoneNumber" type="tel" autoComplete="tel" required defaultValue={profile?.phoneNumber} className={inputClass} />
-          </label>
-          <label className="block text-sm font-medium">
-            Fotografia (opsionale)
-            <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hint" className={inputClass} />
-            <span id="image-hint" className="mt-1 block font-normal text-stone-600">Një fotografi JPEG, PNG ose WebP, deri në 2 MB.</span>
+            <input name="phoneNumber" type="tel" autoComplete="tel" required maxLength={64} defaultValue={profile?.phoneNumber} className={inputClass} />
           </label>
         </CustomerForm>
       </div>
